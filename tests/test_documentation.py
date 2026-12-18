@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 import re
 import unittest
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 import yaml
 
@@ -14,6 +14,14 @@ CONFIG = yaml.safe_load((APP / "config.yaml").read_text())
 
 
 class Documentation(unittest.TestCase):
+    def test_app_config_is_writable_and_scoped_to_this_app(self):
+        mounts = CONFIG["map"]
+        self.assertIn({"type": "app_config", "read_only": False}, mounts)
+        self.assertCountEqual([m["type"] for m in mounts],
+                              ["homeassistant_config", "app_config", "share"])
+        for guide in (ROOT / "README.md", APP / "DOCS.md"):
+            self.assertIn("2026.07.1", guide.read_text())
+
     def test_quick_start_uses_valid_options_for_one_agent(self):
         guide = (APP / "DOCS.md").read_text()
         examples = re.findall(r"^```yaml\n(.*?)^```$", guide, re.M | re.S)
@@ -80,11 +88,19 @@ class Documentation(unittest.TestCase):
         )
         self.assertEqual(buttons, [(kind, kind, query) for kind, query in expected])
 
-    def test_readme_badge_versions(self):
+    def test_live_badges_follow_main_and_the_two_version_pins(self):
         readme = (ROOT / "README.md").read_text()
-        app = CONFIG["version"]
-        self.assertIn(f"/badge/version-{app.replace('-', '--')}-blue)", readme)
-        self.assertIn(f"/badge/Orca-{app.split('-')[0]}-4c6ef5)", readme)
+        workflow = CONFIG["url"] + "/actions/workflows/validate.yaml"
+        self.assertIn(f"({workflow}/badge.svg?branch=main)]({workflow})", readme)
+        badges = re.findall(r"!\[[^\]]+\]\((https://img\.shields\.io/badge/dynamic/[^)]+)\)", readme)
+        self.assertEqual(len(badges), 2)
+        repo = CONFIG["url"].removeprefix("https://github.com/")
+        for badge, filename, kind in zip(badges, ("config.yaml", "orca-checksums.json"), ("yaml", "json")):
+            parts = urlsplit(badge)
+            self.assertEqual(parts.path, f"/badge/dynamic/{kind}")
+            params = parse_qs(parts.query)
+            self.assertEqual(params["url"], [f"https://raw.githubusercontent.com/{repo}/main/orca_ade/{filename}"])
+            self.assertEqual(params["query"], ["$.version"])
 
     def test_issue_forms(self):
         for name in ("bug_report", "feature_request"):

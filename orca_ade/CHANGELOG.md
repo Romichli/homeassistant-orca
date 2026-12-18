@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.313-10
+
+- Use the `app_config` mapping introduced in Supervisor 2026.07.1.
+  Update Supervisor before installing if you run an older version.
+  Existing installations keep their files and instructions in `/config`.
+- Show live validation status and version badges in the public README.
+
 ## 1.4.313-9
 
 Initial release of Orca ADE for Home Assistant.

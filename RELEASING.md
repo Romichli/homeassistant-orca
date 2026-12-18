@@ -7,19 +7,16 @@ Bash, jq, ShellCheck and actionlint. Run `python3 scripts/update_upstream.py --v
 to check the version pins. Run container smoke tests only in disposable
 containers. See [repository conventions](AGENTS.md) before changing settings.
 
-## Before making the repository public
+## Repository settings
 
-- Obtain the owner's explicit approval for the visibility change. Keep the
-  repository private until then. Check Git history, Actions logs, artifacts,
-  issues and pull requests for private data. Revoke exposed credentials at
-  the provider before publishing anything affected.
-- Check the default branch, issue forms, security contact and workflow
-  permissions. Review [GitHub's visibility change effects](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
-  Enable private vulnerability reporting once the repository is eligible.
+- Check commits, Actions logs and artifacts for private data. Revoke exposed
+  credentials at the provider and follow the [security policy](SECURITY.md).
+- Keep private vulnerability reporting enabled. Check the default branch,
+  issue forms and security contact before each release.
 - Check the repository description and topics. Keep default workflow
   permissions read-only and workflow approval of pull requests disabled.
-  When [branch rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
-  are available, block deletion and force pushes on `main`. Check that the
+  Keep the [branch ruleset](https://github.com/rboeters/homeassistant-orca/rules)
+  blocking deletion and force pushes on `main`. Check that the
   updater can still push a fast-forward commit and tag and delete its own
   temporary branch before requiring any further protections.
 - Keep a working installation and its encrypted backup available. Use a
@@ -31,7 +28,9 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
 
 1. Check the version and working tree on the exact commit you intend to
    release. The first release can use the existing tested revision. For new
-   app changes, increment the revision and update the changelog and badge.
+   app changes, increment the revision and update the changelog. The live
+   badges read the version fields in `config.yaml` and `orca-checksums.json`
+   on `main`. Badge images can be cached.
 
    ```bash
    git status --short --branch
@@ -43,8 +42,8 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
    for that exact SHA. Require lint, regression tests and both architecture
    builds, including startup with and without pairing. Check that the tag
    and release do not already exist. Never move an existing release tag.
-3. After the approved visibility change, verify anonymous access to the
-   repository. On the test instance use both README buttons in order.
+3. Verify anonymous access to the repository. On the test instance use
+   both README buttons in order.
    Confirm that Supervisor builds locally, the app starts, the terminal
    works and the intended client can pair. Turn off startup pairing, restart
    the app and verify the paired client reconnects. Keep logs private.

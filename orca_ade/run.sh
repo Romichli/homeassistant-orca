@@ -125,7 +125,7 @@ if [ -x "$NPM_CONFIG_PREFIX/bin/dsh" ] && [ -z "${DEEPSEEK_API_KEY:-}" ]; then
   log "NOTE: dsh is installed but DEEPSEEK_API_KEY is missing (set deepseek_api_key or env_vars)."
 fi
 
-# --- /config seed (addon_config) -------------------------------------------
+# --- /config seed (app_config) ---------------------------------------------
 CONFIG_DIR=/config
 if [ -d "$CONFIG_DIR" ]; then
   if [ ! -f "$CONFIG_DIR/AGENTS.md" ] && cp "$HA_BASE/seed/AGENTS.md" "$CONFIG_DIR/AGENTS.md" 2>/dev/null; then

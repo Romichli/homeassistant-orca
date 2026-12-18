@@ -14,7 +14,6 @@ CONFIG = REPO / "orca_ade" / "config.yaml"
 CHECKSUMS = REPO / "orca_ade" / "orca-checksums.json"
 ARCHES = ("x64", "arm64")
 VERSIONS = REPO / "VERSIONS.md"
-README = REPO / "README.md"
 CHANGELOG = REPO / "orca_ade" / "CHANGELOG.md"
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = rf"{NUMBER}\.{NUMBER}\.{NUMBER}"
@@ -114,15 +113,12 @@ def apply(current: str, app: str, latest: str, checksums: dict[str, str]) -> Non
         prefix = f"| {name} | `{pkg}` | "
         old = single("^" + re.escape(prefix) + r"`([^`]+)` \|$", versions)
         versions = versions.replace(prefix + f"`{old}`", prefix + f"`{npm_latest(pkg, old)}`")
-    readme = README.read_text().replace(f"version-{app.replace('-', '--')}-blue", f"version-{latest}--1-blue")
-    readme = readme.replace(f"Orca-{current}-4c6ef5", f"Orca-{latest}-4c6ef5")
     notes = CHANGELOG.read_text()
     if not notes.startswith("# Changelog\n") or f"\n## {new}\n" in notes:
         sys.exit("Invalid changelog or duplicate release")
     entry = f"\n## {new}\n\n- Update Orca to {latest} after the compatibility smoke test.\n"
     CHANGELOG.write_text(notes.replace("# Changelog\n", "# Changelog\n" + entry, 1))
     CHECKSUMS.write_text(json.dumps(checksums, indent=2) + "\n")
-    README.write_text(readme)
     VERSIONS.write_text(versions)
     CONFIG.write_text(CONFIG.read_text().replace(f'version: "{app}"', f'version: "{new}"', 1))
     DOCKERFILE.write_text(DOCKERFILE.read_text().replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1))

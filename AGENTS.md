@@ -81,10 +81,11 @@ docker run --rm -i --entrypoint bash orca-ade-dev -s < scripts/smoke_agents.sh
 - **New agent CLI**: add to `install_agents` list in `config.yaml`, add
   a pinned spec and script policy in `orca_ade/scripts/install-agents.sh`, document it.
 - **App-only release**: increase the revision in `config.yaml` (e.g.
-  1.4.313-1 → 1.4.313-2) and update the README version badge and app changelog.
+  1.4.313-1 → 1.4.313-2) and update the app changelog. The README badges
+  read the version fields from the manifest and archive pins on main.
 - **Orca version bump**: normally automated by `auto-update.yaml`; manually
   requires `scripts/update_upstream.py --apply` (updates `config.yaml`,
-  Dockerfile ARG, `orca-checksums.json`, `VERSIONS.md`, README and changelog).
+  Dockerfile ARG, `orca-checksums.json`, `VERSIONS.md` and changelog).
 
 ## Security expectations
 

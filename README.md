@@ -2,8 +2,9 @@
 
 # Orca ADE for Home Assistant
 
-[![Version](https://img.shields.io/badge/version-1.4.313--9-blue)](orca_ade/CHANGELOG.md)
-[![Orca](https://img.shields.io/badge/Orca-1.4.313-4c6ef5)](https://github.com/stablyai/orca/releases)
+[![Validate](https://github.com/rboeters/homeassistant-orca/actions/workflows/validate.yaml/badge.svg?branch=main)](https://github.com/rboeters/homeassistant-orca/actions/workflows/validate.yaml)
+[![App version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Frboeters%2Fhomeassistant-orca%2Fmain%2Forca_ade%2Fconfig.yaml&query=%24.version&label=App&color=blue)](orca_ade/CHANGELOG.md)
+[![Orca version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Frboeters%2Fhomeassistant-orca%2Fmain%2Forca_ade%2Forca-checksums.json&query=%24.version&label=Orca&color=4c6ef5)](orca_ade/orca-checksums.json)
 [![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-success)](#install)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -27,17 +28,17 @@ port **6768** to the internet. Keep links, QR codes and logs private.
 
 ## Install
 
-You need Home Assistant OS on **amd64** or **aarch64**, outbound internet,
-free disk space and an [Orca client](https://orca.dev/). Allow several
+You need Home Assistant OS on **amd64** or **aarch64** with **Supervisor
+2026.07.1 or later**, outbound internet, free disk space and an
+[Orca client](https://orca.dev/). Allow several
 minutes for installation. **Supervisor builds locally with either method.**
 Choose one method. Only one installation can use port 6768. Update an
 existing installation from its own app page to keep its data.
 
 ### Repository installation
 
-Use these buttons when the repository is **public**. For a private checkout,
-follow [local installation](#local-installation). Never put credentials in
-the repository URL.
+Use the buttons below in order. The repository is public. You do not need
+a GitHub account or access token to install the app.
 
 1. Add the repository and confirm the URL in Home Assistant.
 
@@ -62,8 +63,8 @@ copied apps from the app catalog.
 
 ### Local installation
 
-1. On your workstation, check out the repository using your GitHub account
-   if needed. Copy the contents of `orca_ade/` to `/local_apps/orca_ade/` on
+1. On your workstation, [download the source](https://github.com/rboeters/homeassistant-orca/archive/refs/heads/main.zip)
+   and extract it. Copy the contents of `orca_ade/` to `/local_apps/orca_ade/` on
    the host. Older tools expose this as `/addons/orca_ade/`. The folder must
    contain `config.yaml` and `Dockerfile` directly.
 2. Open **Settings → Apps → Install app**. Choose **Check for updates** from
@@ -109,5 +110,5 @@ and [Orca service terms](https://orca.dev/terms). Review
 before enabling Claude Code. This project is independent of Stably AI,
 the Open Home Foundation and the agent vendors.
 
-Version badges describe this checkout. See [CI results](https://github.com/rboeters/homeassistant-orca/actions),
-[development and releases](RELEASING.md) and [upstream versions](VERSIONS.md).
+The badges track validation and the app and Orca versions on `main`.
+See [development and releases](RELEASING.md) and [upstream versions](VERSIONS.md).

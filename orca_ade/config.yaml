@@ -1,5 +1,5 @@
 name: Orca ADE (headless)
-version: "1.4.313-9"
+version: "1.4.313-10"
 slug: orca_ade
 description: >-
   Independent community app for the headless Orca server. Pair a desktop or
@@ -25,7 +25,7 @@ backup_exclude:
 map:
   - type: homeassistant_config
     read_only: false
-  - type: addon_config
+  - type: app_config
     read_only: false
   - type: share
     read_only: false

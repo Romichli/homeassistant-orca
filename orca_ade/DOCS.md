@@ -8,8 +8,11 @@ your device and the agents run on your Home Assistant host.
 
 ## Before you start
 
-Use Home Assistant OS on **amd64** or **aarch64** and a desktop or mobile
-[Orca client](https://orca.dev/). The server has no browser UI and needs
+Use Home Assistant OS on **amd64** or **aarch64** with **Supervisor 2026.07.1
+or later** and a desktop or mobile [Orca client](https://orca.dev/).
+Supervisor provides the app's own `/config` folder through the
+[`app_config` mapping](https://github.com/home-assistant/supervisor/releases/tag/2026.07.1).
+The server has no browser UI and needs
 outbound internet for its first downloads. See the [installation guide](https://github.com/rboeters/homeassistant-orca#install)
 if you are reading this before installation.
 

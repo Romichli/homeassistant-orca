@@ -18,7 +18,7 @@ class Update(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         self.files = []
-        for attr in ("DOCKERFILE", "CONFIG", "CHECKSUMS", "VERSIONS", "README", "CHANGELOG"):
+        for attr in ("DOCKERFILE", "CONFIG", "CHECKSUMS", "VERSIONS", "CHANGELOG"):
             original = getattr(updater, attr)
             path = Path(tmp.name) / original.name
             shutil.copyfile(original, path)
@@ -113,8 +113,6 @@ class Update(unittest.TestCase):
         self.assertEqual(json.loads(updater.CHECKSUMS.read_text()), self.hashes)
         self.assertEqual(updater.pins(), ("999.0.0", "999.0.0-1"))
         self.assertEqual(old_rows, updater.VERSIONS.read_text().splitlines()[-5:])
-        self.assertIn("version-999.0.0--1-blue", updater.README.read_text())
-        self.assertIn("Orca-999.0.0-4c6ef5", updater.README.read_text())
         self.assertTrue(updater.CHANGELOG.read_text().startswith("# Changelog\n\n## 999.0.0-1\n"))
 
     def test_malformed_revision_or_arg_before_from(self):

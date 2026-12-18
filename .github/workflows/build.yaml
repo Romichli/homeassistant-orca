@@ -75,7 +75,7 @@ jobs:
           import pathlib, sys, yaml
           root = pathlib.Path("orca_ade")
           conf = yaml.safe_load((root / "config.yaml").read_text())
-          expected = {"homeassistant_config", "addon_config", "share"}
+          expected = {"homeassistant_config", "app_config", "share"}
           mounts = conf["map"]
           if len(mounts) != len(expected) or {m["type"] for m in mounts} != expected:
               sys.exit("Review changes to the app's mounted directories")

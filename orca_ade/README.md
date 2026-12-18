@@ -3,6 +3,7 @@
 Run the Orca server on your Home Assistant host. Pair the Orca desktop or
 mobile client to work on projects in `/share/projects` or maintain your Home
 Assistant configuration with coding agents. The server has no browser UI.
+Requires Home Assistant OS with Supervisor 2026.07.1 or later.
 
 **Before installing**, decide whether you trust the selected agents and
 paired devices with administrator access to your home. Agents run as root in
