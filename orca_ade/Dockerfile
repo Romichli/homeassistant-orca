@@ -1,7 +1,7 @@
 ARG BUILD_FROM=node:24-bookworm-slim
 FROM ${BUILD_FROM}
 # ARG must be re-declared AFTER FROM, otherwise it is empty inside the stage.
-ARG ORCA_VERSION=1.4.313
+ARG ORCA_VERSION=1.4.314
 
 # Orca's server-only bundle (orcad + embedded Node + orca-ide CLI) only needs
 # glibc >= 2.28 — bookworm ships 2.36. No GTK/X11/Xvfb: this is the headless

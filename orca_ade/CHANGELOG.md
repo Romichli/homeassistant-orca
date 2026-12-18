@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.314-1
+
+- Update to [Orca 1.4.314](https://github.com/stablyai/orca/releases/tag/v1.4.314).
+
 ## 1.4.313-10
 
 - Use the `app_config` mapping introduced in Supervisor 2026.07.1.
