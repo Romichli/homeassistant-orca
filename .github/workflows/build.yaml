@@ -107,7 +107,7 @@ jobs:
           PY
 
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -126,8 +126,6 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           python3 scripts/update_upstream.py --verify
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
-        if: matrix.arch == 'arm64'
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Build image without pushing
@@ -157,7 +155,7 @@ jobs:
           docker run --rm -i --network none --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local -s \
             < scripts/smoke_npm_policy.sh
 
-      - name: Install and verify all agent CLIs on the native runner
+      - name: Install and verify all agent CLIs on amd64
         if: matrix.arch == 'amd64'
         timeout-minutes: 25
         run: |

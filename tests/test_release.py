@@ -12,6 +12,14 @@ WORKFLOWS = ROOT / ".github/workflows"
 
 
 class ReleaseWorkflows(unittest.TestCase):
+    def test_candidate_and_release_run_on_native_architectures(self):
+        for workflow, job in (("auto-update", "smoke"), ("build", "build")):
+            with self.subTest(workflow=workflow):
+                spec = yaml.safe_load((WORKFLOWS / f"{workflow}.yaml").read_text())["jobs"][job]
+                self.assertCountEqual(spec["strategy"]["matrix"]["arch"], ["amd64", "arm64"])
+                self.assertIn("matrix.arch == 'arm64' && 'ubuntu-24.04-arm'", spec["runs-on"])
+                self.assertNotIn("setup-qemu-action", str(spec["steps"]))
+
     def test_external_actions_are_pinned_to_full_commits(self):
         for path in WORKFLOWS.glob("*.yaml"):
             for job in yaml.safe_load(path.read_text())["jobs"].values():

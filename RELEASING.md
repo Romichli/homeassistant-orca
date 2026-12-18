@@ -74,7 +74,8 @@ and user guide at the published tag.
 ## Checks and retries
 
 - `validate.yaml` runs offline regression tests, linters, manifest checks,
-  image builds and entrypoint smoke tests on amd64 and arm64. Tests wait for
+  image builds and entrypoint smoke tests on native amd64 and arm64 runners.
+  The updater uses the same runners for its candidate smoke tests. Tests wait for
   server readiness and TCP connectivity with startup pairing both enabled
   and disabled. They verify the pairing output without printing it and
   reject the fallback to in-process terminals, which lose sessions on a server
