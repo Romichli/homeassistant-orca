@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Paringsadresse
+    description: Adresse som klienter kontakter (LAN- eller Tailscale-IP). "auto" oppdager vertens LAN-IP via Supervisor-API-et. Sett manuelt hvis parringen feiler.
+  git_snapshot:
+    name: Git-snapshot
+    description: Holder /homeassistant under git for gjennomgang og rollback. Oppretter en .gitignore som utelukker hemmeligheter, .storage, databaser og private nøkler.
+  env_vars:
+    name: Miljøvariabler
+    description: Ekstra miljøvariabler for daemonen og hver agent (API-nøkler, GH_TOKEN, ...). Bare navn logges, aldri verdier.
+  show_pairing_on_start:
+    name: Vis sammenkoblingslenke ved oppstart
+    description: Slå av etter sammenkobling for å unngå nye lenker i loggen. Tilkoblede enheter beholder tilgangen.
+  mobile_pairing:
+    name: Koble til en telefon
+    description: Hvis lenken vises ved oppstart, slå på for en QR-kode til telefonen eller av for en lenke til datamaskinen.
+  install_agents:
+    name: Agent-CLI-er
+    description: Agent-CLI-er som installeres i /data ved første start. opencode/pi bruker DeepSeek nativt; claude/codex muliggjør Orcas administrerte innlogging; dsh er eksperimentell DeepSeek Harness.
+  deepseek_api_key:
+    name: DeepSeek API-nøkkel
+    description: Eksporteres som DEEPSEEK_API_KEY (kreves av DeepSeek Harness, som i headless-modus ignorerer sitt eget credential-lager). Lagres i konfigurasjonen og inngår i sikkerhetskopier.
+  deepseek_base_url:
+    name: DeepSeek basis-URL
+    description: Valgfri OpenAI-kompatibel basis-URL (f.eks. en proxy). Eksporteres som DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Minnegrense per terminal
+    description: Valgfri grense per terminal, f.eks. 16G. Krever systemd/cgroup v2 og virker sjelden i en container.
+  extra_args:
+    name: Ekstra serve-argumenter
+    description: Ett argument per element. --no-pairing overstyrer oppstartsinnstillingen.
+network:
+  6768/tcp: Orca-runtime (WebSocket) og parring

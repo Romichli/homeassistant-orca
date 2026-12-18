@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Adresa párování
+    description: Adresa, na kterou se připojují klienti (IP v LAN nebo Tailscale). "auto" zjistí LAN IP hostitele přes API Supervisoru. Nastavte ručně, pokud párování selže.
+  git_snapshot:
+    name: Git snímek
+    description: Drží /homeassistant v gitu pro kontrolu a rollback. Vytvoří .gitignore vylučující tajemství, .storage, databáze a privátní klíče.
+  env_vars:
+    name: Proměnné prostředí
+    description: Další proměnné prostředí pro daemona a každého agenta (API klíče, GH_TOKEN, ...). Logují se jen názvy, nikdy hodnoty.
+  show_pairing_on_start:
+    name: Zobrazit odkaz na párování při spuštění
+    description: Po spárování vypněte, aby se v protokolu neobjevovaly nové odkazy. Spárovaná zařízení si zachovají přístup.
+  mobile_pairing:
+    name: Párování s telefonem
+    description: Pokud se při spuštění zobrazuje odkaz, zapněte pro QR kód pro telefon nebo vypněte pro odkaz pro počítač.
+  install_agents:
+    name: CLI agentů
+    description: CLI agentů instalované do /data při prvním startu. opencode/pi nativně používají DeepSeek; claude/codex umožňují spravované přihlášení Orca; dsh je experimentální DeepSeek Harness.
+  deepseek_api_key:
+    name: API klíč DeepSeek
+    description: Exportuje se jako DEEPSEEK_API_KEY (potřebný pro DeepSeek Harness, který v headless režimu ignoruje vlastní úložiště přihlašovacích údajů). Uloženo v konfiguraci a v zálohách.
+  deepseek_base_url:
+    name: Základní URL DeepSeek
+    description: Volitelná základní URL kompatibilní s OpenAI (např. proxy). Exportuje se jako DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Limit paměti terminálu
+    description: Volitelný limit na terminál, např. 16G. Vyžaduje systemd/cgroup v2 a v kontejneru obvykle nefunguje.
+  extra_args:
+    name: Další argumenty serve
+    description: Jeden argument na položku. --no-pairing má přednost před nastavením spuštění.
+network:
+  6768/tcp: Runtime Orca (WebSocket) a párování

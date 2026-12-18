@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Adres parowania
+    description: Adres, z którym łączą się klienci (IP w sieci LAN lub Tailscale). "auto" wykrywa IP hosta przez API Supervisora. Ustaw ręcznie, jeśli parowanie nie działa.
+  git_snapshot:
+    name: Migawka Git
+    description: Trzyma /homeassistant w git do przeglądu i wycofywania zmian. Tworzy .gitignore wykluczający sekrety, .storage, bazy danych i klucze prywatne.
+  env_vars:
+    name: Zmienne środowiskowe
+    description: Dodatkowe zmienne dla demona i każdego agenta (klucze API, GH_TOKEN, ...). W logach pojawiają się tylko nazwy, nigdy wartości.
+  show_pairing_on_start:
+    name: Pokaż link do parowania przy uruchomieniu
+    description: Wyłącz po sparowaniu, aby w dzienniku nie pojawiały się nowe linki. Sparowane urządzenia zachowają dostęp.
+  mobile_pairing:
+    name: Parowanie z telefonem
+    description: Jeśli link jest wyświetlany przy uruchomieniu, włącz, aby uzyskać kod QR dla telefonu, lub wyłącz, aby uzyskać link dla komputera.
+  install_agents:
+    name: CLI agentów
+    description: CLI agentów instalowane w /data przy pierwszym starcie. opencode/pi obsługują DeepSeek natywnie; claude/codex umożliwiają zarządzane logowanie Orca; dsh to eksperymentalny DeepSeek Harness.
+  deepseek_api_key:
+    name: Klucz API DeepSeek
+    description: Eksportowany jako DEEPSEEK_API_KEY (wymagany przez DeepSeek Harness, który w trybie headless ignoruje własny magazyn poświadczeń). Zapisywany w konfiguracji i w kopiach zapasowych.
+  deepseek_base_url:
+    name: Bazowy URL DeepSeek
+    description: Opcjonalny bazowy URL zgodny z OpenAI (np. proxy). Eksportowany jako DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Limit pamięci terminala
+    description: Opcjonalny limit na terminal, np. 16G. Wymaga systemd/cgroup v2 i zwykle nie działa w kontenerze.
+  extra_args:
+    name: Dodatkowe argumenty serve
+    description: Jeden argument na pozycję. --no-pairing ma pierwszeństwo przed ustawieniem uruchamiania.
+network:
+  6768/tcp: Środowisko Orca (WebSocket) i parowanie

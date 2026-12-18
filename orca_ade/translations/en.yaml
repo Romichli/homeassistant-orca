@@ -1,0 +1,47 @@
+configuration:
+  pairing_address:
+    name: Pairing address
+    description: >-
+      Address clients dial (LAN or Tailscale IP). Use "auto" to detect the host
+      LAN IP through the Supervisor API. Set it manually if pairing fails.
+  git_snapshot:
+    name: Git snapshot
+    description: >-
+      Keep /homeassistant under git for review and rollback. Creates a gitignore
+      that excludes secrets, .storage, databases and private keys.
+  env_vars:
+    name: Environment variables
+    description: >-
+      Extra environment variables for the daemon and every agent (API keys,
+      GH_TOKEN, ...). Only names are logged, never values.
+  show_pairing_on_start:
+    name: Show pairing link at startup
+    description: Turn this off after pairing to stop creating new links in the log. Paired devices keep their access.
+  mobile_pairing:
+    name: Mobile pairing
+    description: When startup pairing is enabled, turn this on for a phone QR code or off for a desktop link.
+  install_agents:
+    name: Agent CLIs
+    description: >-
+      Agent CLIs installed into /data on first start. opencode/pi use DeepSeek
+      natively; claude/codex enable Orca's managed account sign-in. dsh is the
+      experimental DeepSeek Harness (dev preview).
+  deepseek_api_key:
+    name: DeepSeek API key
+    description: >-
+      Exported as DEEPSEEK_API_KEY for agents started by Orca (needed by the
+      DeepSeek Harness, which ignores its own credential store in headless
+      mode). Stored in the app configuration, so it is included in backups.
+  deepseek_base_url:
+    name: DeepSeek base URL
+    description: Optional OpenAI-compatible base URL (e.g. a proxy). Exported as DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Terminal memory limit
+    description: >-
+      Optional per-terminal memory cap such as 16G. Needs systemd/cgroup v2 and
+      is usually unavailable inside a container.
+  extra_args:
+    name: Extra serve arguments
+    description: One `orca-ide serve` argument per item. --no-pairing overrides the startup setting.
+network:
+  6768/tcp: Orca runtime (WebSocket) and pairing

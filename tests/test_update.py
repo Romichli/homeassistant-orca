@@ -1,0 +1,129 @@
+"""Release policy checks against disposable copies of the repository files."""
+from contextlib import ExitStack, redirect_stdout
+from io import BytesIO, StringIO
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import update_upstream as updater
+
+
+class Update(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.files = []
+        for attr in ("DOCKERFILE", "CONFIG", "CHECKSUMS", "VERSIONS", "README", "CHANGELOG"):
+            original = getattr(updater, attr)
+            path = Path(tmp.name) / original.name
+            shutil.copyfile(original, path)
+            self.files.append(path)
+            stack.enter_context(patch.object(updater, attr, path))
+        self.hashes = {"version": "999.0.0", "x64": "a" * 64, "arm64": "b" * 64}
+        self.release = {"tag_name": "v999.0.0", "assets": []}
+        self.sums = ""
+        for arch in ("x64", "arm64"):
+            name = f"orca-server-linux-{arch}.tar.gz"
+            self.release["assets"].append({"name": name, "digest": "sha256:" + self.hashes[arch]})
+            self.sums += f"{self.hashes[arch]}  {name}\n"
+        self.get = stack.enter_context(patch.object(updater, "get", side_effect=self.metadata))
+        self.download = stack.enter_context(patch("urllib.request.urlopen", side_effect=self.checksum_file))
+        self.current, self.app = updater.pins()
+
+    def metadata(self, url):
+        if url.startswith("https://registry.npmjs.org/"):
+            raise OSError("offline")
+        self.assertEqual(url, "https://api.github.com/repos/stablyai/orca/releases/tags/v999.0.0")
+        return self.release
+
+    def checksum_file(self, url, timeout):
+        self.assertEqual(url, "https://github.com/stablyai/orca/releases/download/v999.0.0/orca-server-sha256sums.txt")
+        return BytesIO(self.sums.encode())
+
+    def run_update(self, candidate, *args):
+        with patch.dict("os.environ", NEW_ORCA=candidate), patch("sys.argv", ["update", *args]):
+            updater.main()
+
+    def test_check_is_read_only(self):
+        before = [file.read_bytes() for file in self.files]
+        output = StringIO()
+        with redirect_stdout(output):
+            self.run_update("999.0.0")
+        fields = dict(line.split("=", 1) for line in output.getvalue().splitlines())
+        self.assertEqual(json.loads(fields["checksums"]), self.hashes)
+        self.assertEqual(before, [file.read_bytes() for file in self.files])
+
+    def test_local_verification_and_unchanged_release_skip_downloads(self):
+        self.run_update(self.current, "--verify")
+        self.run_update(self.current)
+        self.get.assert_not_called()
+        self.download.assert_not_called()
+
+    def test_missing_duplicate_or_malformed_local_pins(self):
+        good = json.loads(updater.CHECKSUMS.read_text())
+        updater.CHECKSUMS.unlink()
+        with self.assertRaises(SystemExit):
+            updater.pins()
+        for bad in ("{}", "invalid", json.dumps({**good, "version": "0.0.1"}),
+                    json.dumps({**good, "arm64": None}), json.dumps({**good, "x64": "short"}),
+                    '{"arm64":"duplicate",' + json.dumps(good)[1:]):
+            updater.CHECKSUMS.write_text(bad)
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                updater.pins()
+
+    def test_bad_release_metadata_or_checksum_list_never_changes_files(self):
+        before = [file.read_bytes() for file in self.files]
+        original = self.sums
+        for bad in ("", original * 2, original.splitlines()[0], original.replace("arm64", "arm64.bak"),
+                    original.replace("a" * 64, "e" * 64), original.replace("a" * 64, "abc")):
+            self.sums = bad
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                self.run_update("999.0.0", "--apply")
+        self.sums = original
+        assets = self.release["assets"]
+        for bad in (assets[:1], assets * 2, [assets[0], {**assets[1], "digest": None}]):
+            self.release["assets"] = bad
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                self.run_update("999.0.0", "--apply")
+        self.assertEqual(before, [file.read_bytes() for file in self.files])
+
+    def test_changed_hashes_after_smoke_never_reach_the_commit(self):
+        before = [file.read_bytes() for file in self.files]
+        tested = json.dumps({**self.hashes, "arm64": "c" * 64})
+        with self.assertRaisesRegex(SystemExit, "changed after"):
+            self.run_update("999.0.0", "--apply", "--expected-checksums", tested)
+        self.assertEqual(before, [file.read_bytes() for file in self.files])
+
+    def test_invalid_or_older_version_cannot_reset_revision(self):
+        before = [file.read_bytes() for file in self.files]
+        for tag in ("", "0.0.1", self.current, "999.0.0-rc.1", "999.0.0\nupdate=true", "v999.00.0"):
+            with self.subTest(tag=tag), self.assertRaises(SystemExit):
+                self.run_update(tag, "--apply")
+        self.get.assert_not_called()
+        self.assertEqual(before, [file.read_bytes() for file in self.files])
+
+    def test_bump_with_npm_offline(self):
+        old_rows = updater.VERSIONS.read_text().splitlines()[-5:]
+        self.run_update("v999.0.0", "--apply", "--expected-checksums", json.dumps(self.hashes))
+        self.assertEqual(json.loads(updater.CHECKSUMS.read_text()), self.hashes)
+        self.assertEqual(updater.pins(), ("999.0.0", "999.0.0-1"))
+        self.assertEqual(old_rows, updater.VERSIONS.read_text().splitlines()[-5:])
+        self.assertIn("version-999.0.0--1-blue", updater.README.read_text())
+        self.assertIn("Orca-999.0.0-4c6ef5", updater.README.read_text())
+        self.assertTrue(updater.CHANGELOG.read_text().startswith("# Changelog\n\n## 999.0.0-1\n"))
+
+    def test_malformed_revision_or_arg_before_from(self):
+        config = updater.CONFIG.read_text()
+        for bad in (self.current, self.current + "-0", self.current + "-1-extra"):
+            updater.CONFIG.write_text(config.replace(self.app, bad))
+            with self.assertRaises(SystemExit):
+                updater.pins()
+        updater.CONFIG.write_text(config)
+        updater.DOCKERFILE.write_text(f"ARG ORCA_VERSION={self.current}\nFROM base\n# ARG ORCA_VERSION")
+        with self.assertRaises(SystemExit):
+            updater.pins()

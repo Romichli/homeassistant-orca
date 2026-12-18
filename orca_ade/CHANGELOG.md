@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.4.313-9
+
+Initial release of Orca ADE for Home Assistant.
+
+- Run Orca on Home Assistant OS and connect from a desktop or phone.
+- Choose from OpenCode, Pi, Codex, Claude Code and DeepSeek Harness.
+- Work on shared projects and manage Home Assistant with the built-in
+  Home Assistant skill and optional MCP integration.
+- Turn off startup pairing links after connecting your devices.
+- Verify Orca downloads and automatically restore the previous compatible
+  server if an upgrade fails to start.
+
+**Before installing**, make a backup. Agents have administrator access to
+Home Assistant Core. Keep TCP port 6768 off the public internet.

@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to the Home Assistant app.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional examples. Leave out pairing links, QR codes, logs, screenshots and personal data.
+        For security issues, follow the [security policy](https://github.com/rboeters/homeassistant-orca/blob/main/SECURITY.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the limitation in the Home Assistant app and any workaround you use.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What change would help?
+      description: Mention any new permissions, network access or changes for existing users.
+    validations:
+      required: true

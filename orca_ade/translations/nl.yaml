@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Koppeladres
+    description: Gebruik auto om het LAN-adres van de host te bepalen. Vul bij verbindingsproblemen zelf het LAN- of Tailscale-adres in.
+  git_snapshot:
+    name: Git-snapshot
+    description: Houdt /homeassistant onder git voor review en rollback. Maakt een .gitignore die secrets, .storage, databases en privésleutels uitsluit.
+  env_vars:
+    name: Omgevingsvariabelen
+    description: Extra omgevingsvariabelen voor daemon en elke agent (API-keys, GH_TOKEN, ...). Alleen namen worden gelogd, nooit waarden.
+  show_pairing_on_start:
+    name: Koppellink tonen bij opstarten
+    description: Zet dit na het koppelen uit om nieuwe links in het logboek te voorkomen. Gekoppelde apparaten houden toegang.
+  mobile_pairing:
+    name: Koppelen met een telefoon
+    description: Zet dit aan voor een QR-code voor je telefoon of uit voor een desktoplink. Dit werkt alleen als de app bij het opstarten een koppellink toont.
+  install_agents:
+    name: Agent-CLI's
+    description: Agent-CLI's die bij de eerste start in /data worden geïnstalleerd. opencode/pi gebruiken DeepSeek native; claude/codex maken Orca's beheerde login mogelijk; dsh is de experimentele DeepSeek Harness.
+  deepseek_api_key:
+    name: DeepSeek API-key
+    description: Wordt DEEPSEEK_API_KEY voor agents die Orca start (nodig voor DeepSeek Harness, die headless eigen credentials negeert). Staat in de app-configuratie en dus in backups.
+  deepseek_base_url:
+    name: DeepSeek basis-URL
+    description: Optionele OpenAI-compatibele basis-URL (bv. een proxy). Wordt DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Terminal-geheugenlimiet
+    description: Optionele limiet per terminal, bv. 16G. Vereist systemd/cgroup v2 en werkt meestal niet in een container.
+  extra_args:
+    name: Extra serve-argumenten
+    description: Eén argument per item. --no-pairing heeft voorrang op de opstartinstelling.
+network:
+  6768/tcp: Orca-server (WebSocket) en koppelen

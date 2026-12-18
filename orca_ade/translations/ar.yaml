@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: عنوان الاقتران
+    description: العنوان الذي تتصل به العملاء (عنوان IP في الشبكة المحلية أو Tailscale). تحدد القيمة "auto" عنوان IP للشبكة المحلية عبر واجهة Supervisor. اضبطه يدويًا إذا فشل الاقتران.
+  git_snapshot:
+    name: لقطة Git
+    description: يحتفظ بـ /homeassistant تحت git للمراجعة والتراجع. ينشئ ملف .gitignore يستثني الأسرار و.storage وقواعد البيانات والمفاتيح الخاصة.
+  env_vars:
+    name: متغيرات البيئة
+    description: متغيرات بيئة إضافية للخدمة ولكل وكيل (مفاتيح API وGH_TOKEN وغيرها). تُسجَّل الأسماء فقط ولا تُسجَّل القيم أبدًا.
+  show_pairing_on_start:
+    name: عرض رابط الاقتران عند بدء التشغيل
+    description: عطّل هذا الخيار بعد الاقتران لمنع ظهور روابط جديدة في السجل. تحتفظ الأجهزة المقترنة بإمكانية الوصول.
+  mobile_pairing:
+    name: الاقتران بالهاتف
+    description: عند عرض الرابط في بدء التشغيل، فعّل هذا الخيار للحصول على رمز QR للهاتف أو عطّله للحصول على رابط للكمبيوتر.
+  install_agents:
+    name: واجهات سطر أوامر الوكلاء
+    description: واجهات CLI للوكلاء تُثبَّت في /data عند أول تشغيل. يستخدم opencode/pi منصة DeepSeek أصلًا، ويفعّل claude/codex تسجيل الدخول المُدار في Orca، وdsh هو DeepSeek Harness التجريبي.
+  deepseek_api_key:
+    name: مفتاح DeepSeek API
+    description: يُصدَّر باسم DEEPSEEK_API_KEY (مطلوب لـ DeepSeek Harness الذي يتجاهل مخزن بيانات الاعتماد الخاص به في الوضع بلا واجهة). يُحفظ في إعداد التطبيق لذا يظهر في النسخ الاحتياطية.
+  deepseek_base_url:
+    name: عنوان URL الأساسي لـ DeepSeek
+    description: عنوان URL أساسي اختياري متوافق مع OpenAI (مثل وكيل وسيط). يُصدَّر باسم DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: حد ذاكرة الطرفية
+    description: حد اختياري لكل طرفية مثل 16G. يتطلب systemd/cgroup v2 ولا يعمل عادة داخل حاوية.
+  extra_args:
+    name: وسائط serve الإضافية
+    description: وسيط واحد لكل عنصر. يتجاوز --no-pairing إعداد بدء التشغيل.
+network:
+  6768/tcp: بيئة تشغيل Orca (WebSocket) والاقتران

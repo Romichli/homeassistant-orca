@@ -1,0 +1,12 @@
+# Credentials, local app data and generated files
+.env
+.env.*
+*.token
+*.pem
+*.key
+secrets.yaml
+.storage/
+.ssh/
+*.db
+*.db-*
+__pycache__/

@@ -1,0 +1,72 @@
+name: Orca ADE (headless)
+version: "1.4.313-9"
+slug: orca_ade
+description: >-
+  Independent community app for the headless Orca server. Pair a desktop or
+  mobile client to manage Home Assistant with your selected coding agents.
+  Requires administrator access to Home Assistant.
+url: https://github.com/rboeters/homeassistant-orca
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+# Supervisor matches full host paths in both data and config. Anchor the
+# exclusions to /data/{apps,addons}/data/<repository>_orca_ade only.
+backup_exclude:
+  - /data/*/data/*_orca_ade/orca-server
+  - /data/*/data/*_orca_ade/orca-server.previous
+  - /data/*/data/*_orca_ade/orca-server.install.????????
+  - /data/*/data/*_orca_ade/orca/.npm-global
+  - /data/*/data/*_orca_ade/orca/.npm/_cacache
+  - /data/*/data/*_orca_ade/orca/.npm/_logs
+  - /data/*/data/*_orca_ade/orca/.cache
+map:
+  - type: homeassistant_config
+    read_only: false
+  - type: addon_config
+    read_only: false
+  - type: share
+    read_only: false
+ports:
+  6768/tcp: 6768
+ports_description:
+  6768/tcp: Orca runtime (WebSocket) and pairing
+watchdog: "tcp://[HOST]:[PORT:6768]"
+# Query the host LAN IP (pairing_address: auto) + role for the ha CLI.
+hassio_api: true
+hassio_role: homeassistant
+# Core REST/WebSocket API and HA's MCP server for the agents.
+homeassistant_api: true
+# Keep the existing sandbox compatibility setting pending a Codex/bwrap test on HA OS.
+apparmor: false
+options:
+  pairing_address: auto
+  show_pairing_on_start: true
+  mobile_pairing: true
+  install_agents:
+    - opencode
+    - pi
+    - codex
+  git_snapshot: false
+  env_vars: []
+  deepseek_api_key: ""
+  deepseek_base_url: ""
+  terminal_memory_max: ""
+  extra_args: []
+schema:
+  pairing_address: str
+  show_pairing_on_start: bool
+  mobile_pairing: bool
+  install_agents:
+    - list(opencode|pi|claude|codex|dsh)?
+  git_snapshot: bool
+  env_vars:
+    - name: match(^[A-Za-z_][A-Za-z0-9_]*$)
+      value: password
+  deepseek_api_key: password?
+  deepseek_base_url: str?
+  terminal_memory_max: str?
+  extra_args:
+    - str?

@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Dirección de pairing
+    description: Dirección a la que se conectan los clientes (IP de LAN o Tailscale). "auto" detecta la IP de LAN del host mediante la API de Supervisor. Configúrala manualmente si el pairing falla.
+  git_snapshot:
+    name: Snapshot de Git
+    description: Mantiene /homeassistant bajo git para revisión y rollback. Crea un .gitignore que excluye secretos, .storage, bases de datos y claves privadas.
+  env_vars:
+    name: Variables de entorno
+    description: Variables de entorno extra para el daemon y cada agente (claves API, GH_TOKEN, ...). Solo se registran los nombres, nunca los valores.
+  show_pairing_on_start:
+    name: Mostrar enlace de vinculación al iniciar
+    description: Desactiva esta opción después de vincular para evitar nuevos enlaces en el registro. Los dispositivos vinculados conservan el acceso.
+  mobile_pairing:
+    name: Vinculación móvil
+    description: Si se muestra el enlace al iniciar, activa esta opción para un código QR de móvil o desactívala para un enlace de escritorio.
+  install_agents:
+    name: CLI de agentes
+    description: CLI de agentes instaladas en /data al primer inicio. opencode/pi usan DeepSeek de forma nativa; claude/codex habilitan el login gestionado de Orca; dsh es DeepSeek Harness experimental.
+  deepseek_api_key:
+    name: Clave API de DeepSeek
+    description: Se exporta como DEEPSEEK_API_KEY (necesaria para DeepSeek Harness, que en modo headless ignora su propio almacén de credenciales). Se guarda en la configuración y en las copias de seguridad.
+  deepseek_base_url:
+    name: URL base de DeepSeek
+    description: URL base compatible con OpenAI opcional (p. ej. un proxy). Se exporta como DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Límite de memoria por terminal
+    description: Límite opcional por terminal, p. ej. 16G. Requiere systemd/cgroup v2 y normalmente no funciona en un contenedor.
+  extra_args:
+    name: Argumentos extra de serve
+    description: Un argumento por elemento. --no-pairing tiene prioridad sobre el ajuste de inicio.
+network:
+  6768/tcp: Runtime de Orca (WebSocket) y pairing

@@ -1,0 +1,57 @@
+name: Bug report
+description: Report an installation, pairing, startup or agent problem.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow the [security policy](https://github.com/rboeters/homeassistant-orca/blob/main/SECURITY.md).
+        Never paste logs, credentials, QR codes, pairing links, IP addresses, configuration files or screenshots.
+  - type: input
+    id: versions
+    attributes:
+      label: Orca ADE and Home Assistant versions
+      description: Include the full app revision and the Home Assistant OS and Core versions.
+    validations:
+      required: true
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: Host architecture
+      options:
+        - amd64
+        - aarch64
+        - Other or unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation method
+      options:
+        - Local apps
+        - App repository
+        - Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce this?
+      description: Use sample data. Mention the client, agent and the last step that worked.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+      description: Describe the symptom in your own words. Did the server reach the ready state?
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed private information and included no logs, pairing links or QR codes.
+          required: true

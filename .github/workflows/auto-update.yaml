@@ -1,0 +1,142 @@
+name: Auto-update upstream
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      new_orca: ${{ steps.v.outputs.latest }}
+      update: ${{ steps.v.outputs.update }}
+      checksums: ${{ steps.v.outputs.checksums }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check latest stable Orca release
+        id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/update_upstream.py >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: check
+    if: needs.check.outputs.update == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        if: matrix.arch == 'arm64'
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build and start the candidate through the app entrypoint
+        env:
+          ORCA_NEW: ${{ needs.check.outputs.new_orca }}
+          CHECKSUMS: ${{ needs.check.outputs.checksums }}
+          PLATFORM: linux/${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          jq -e . <<< "$CHECKSUMS" > orca_ade/orca-checksums.json
+          docker buildx build --load --platform "$PLATFORM" \
+            --build-arg ORCA_VERSION="$ORCA_NEW" -t orca-ade-smoke:test ./orca_ade
+          docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-smoke:test /opt/orca-ha/scripts/smoke_serve.sh
+
+  bump:
+    name: Prepare release commit
+    needs: [check, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_ref: ${{ steps.rc.outputs.sha }}
+      branch: ${{ steps.rc.outputs.branch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Stage the tested version on a temporary branch
+        id: rc
+        env:
+          NEW_ORCA: ${{ needs.check.outputs.new_orca }}
+          CHECKSUMS: ${{ needs.check.outputs.checksums }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/update_upstream.py --apply --expected-checksums "$CHECKSUMS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add orca_ade/config.yaml orca_ade/Dockerfile orca_ade/orca-checksums.json VERSIONS.md orca_ade/CHANGELOG.md README.md
+          git commit -m "chore: release ${NEW_ORCA}-1 (Orca ${NEW_ORCA})"
+          BRANCH="orca-ci/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build and test the release commit
+    needs: bump
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yaml
+    with:
+      ref: ${{ needs.bump.outputs.release_ref }}
+
+  publish:
+    needs: [check, bump, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.bump.outputs.release_ref }}
+          fetch-depth: 0
+      - name: Publish the tested commit, tag and release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_SHA: ${{ needs.bump.outputs.release_ref }}
+          VER: ${{ needs.check.outputs.new_orca }}-1
+          BRANCH: ${{ needs.bump.outputs.branch }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 scripts/update_upstream.py --verify | grep -Fx "version=$VER"
+          bash scripts/publish_release.sh
+
+  notify:
+    name: Report update failure
+    needs: [check, smoke, bump, release, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - name: Open or update the failure issue without relying on checkout
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NEW: ${{ needs.check.outputs.new_orca }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          FAILED="$(jq -r 'to_entries | map(select(.value.result=="failure").key) | join(", ")' <<< "$RESULTS")"
+          TITLE="Orca auto-update failed (${NEW:-upstream check})"
+          BODY="Failed jobs: $FAILED. Check the commit, tag and release before retrying failed jobs. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          ISSUE="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title |
+            jq -r --arg title "$TITLE" 'map(select(.title == $title))[0].number // empty')"
+          if [ -n "$ISSUE" ]; then
+            gh issue comment "$ISSUE" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

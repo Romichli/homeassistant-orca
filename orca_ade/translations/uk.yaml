@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Адреса сполучення
+    description: Адреса, до якої підключаються клієнти (IP у LAN або Tailscale). "auto" визначає LAN-IP хоста через API Supervisor. Вкажіть вручну, якщо сполучення не працює.
+  git_snapshot:
+    name: Git-знімок
+    description: Тримає /homeassistant у git для перегляду та відкату. Створює .gitignore, що виключає секрети, .storage, бази даних і приватні ключі.
+  env_vars:
+    name: Змінні середовища
+    description: Додаткові змінні для демона й кожного агента (API-ключі, GH_TOKEN, ...). У лог пишуться лише назви, ніколи значення.
+  show_pairing_on_start:
+    name: Показувати посилання для сполучення під час запуску
+    description: Вимкніть після сполучення, щоб нові посилання не з’являлися в журналі. Сполучені пристрої збережуть доступ.
+  mobile_pairing:
+    name: Сполучення з телефоном
+    description: Якщо посилання показується під час запуску, увімкніть для QR-коду для телефона або вимкніть для посилання для комп’ютера.
+  install_agents:
+    name: CLI агентів
+    description: CLI агентів, що встановлюються в /data під час першого запуску. opencode/pi підтримують DeepSeek нативно; claude/codex вмикають керований вхід Orca; dsh — експериментальний DeepSeek Harness.
+  deepseek_api_key:
+    name: API-ключ DeepSeek
+    description: Експортується як DEEPSEEK_API_KEY (потрібен DeepSeek Harness, який у headless-режимі ігнорує власне сховище ключів). Зберігається в конфігурації та в резервних копіях.
+  deepseek_base_url:
+    name: Базовий URL DeepSeek
+    description: Необов'язковий базовий URL, сумісний з OpenAI (наприклад проксі). Експортується як DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Ліміт пам'яті термінала
+    description: Необов'язковий ліміт на термінал, наприклад 16G. Потрібен systemd/cgroup v2 і зазвичай не працює в контейнері.
+  extra_args:
+    name: Додаткові аргументи serve
+    description: Один аргумент на пункт. --no-pairing має пріоритет над налаштуванням запуску.
+network:
+  6768/tcp: Середовище Orca (WebSocket) і сполучення

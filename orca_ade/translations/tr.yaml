@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Eşleştirme adresi
+    description: İstemcilerin bağlandığı adres (LAN veya Tailscale IP). "auto" ana makinenin LAN IP'sini Supervisor API üzerinden bulur. Eşleştirme başarısız olursa elle ayarlayın.
+  git_snapshot:
+    name: Git anlık görüntüsü
+    description: /homeassistant dizinini inceleme ve geri alma için git altında tutar. Gizli bilgileri, .storage, veritabanları ve özel anahtarları dışlayan bir .gitignore oluşturur.
+  env_vars:
+    name: Ortam değişkenleri
+    description: Daemon ve her ajan için ek ortam değişkenleri (API anahtarları, GH_TOKEN, ...). Yalnızca adlar günlüğe yazılır, değerler asla yazılmaz.
+  show_pairing_on_start:
+    name: Başlangıçta eşleştirme bağlantısını göster
+    description: Günlüğe yeni bağlantılar eklenmemesi için eşleştirmeden sonra kapatın. Eşleştirilen cihazların erişimi devam eder.
+  mobile_pairing:
+    name: Telefonla eşleştirme
+    description: Başlangıçta bağlantı gösteriliyorsa telefon için QR kodu almak üzere açın veya bilgisayar bağlantısı için kapatın.
+  install_agents:
+    name: Ajan CLI'ları
+    description: İlk başlatmada /data içine kurulan ajan CLI'ları. opencode/pi DeepSeek'i yerel olarak kullanır; claude/codex Orca'nın yönetilen oturum açmasını etkinleştirir; dsh deneysel DeepSeek Harness'tır.
+  deepseek_api_key:
+    name: DeepSeek API anahtarı
+    description: DEEPSEEK_API_KEY olarak dışa aktarılır (headless modda kendi kimlik deposunu yok sayan DeepSeek Harness için gerekli). Uygulama yapılandırmasında saklanır, yedeklere dahildir.
+  deepseek_base_url:
+    name: DeepSeek temel URL
+    description: İsteğe bağlı OpenAI uyumlu temel URL (ör. vekil sunucu). DEEPSEEK_BASE_URL olarak dışa aktarılır.
+  terminal_memory_max:
+    name: Terminal bellek sınırı
+    description: Terminal başına isteğe bağlı sınır, ör. 16G. systemd/cgroup v2 gerektirir ve kapsayıcıda genellikle çalışmaz.
+  extra_args:
+    name: Ek serve bağımsız değişkenleri
+    description: Her öğeye bir bağımsız değişken girin. --no-pairing başlangıç ayarına göre önceliklidir.
+network:
+  6768/tcp: Orca çalışma zamanı (WebSocket) ve eşleştirme

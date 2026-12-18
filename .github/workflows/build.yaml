@@ -1,0 +1,165 @@
+name: Build and test app
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Full commit SHA to build and test
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Verify the checked-out revision
+        env:
+          EXPECTED_SHA: ${{ inputs.ref }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+      - name: Bash syntax
+        run: |
+          set -euo pipefail
+          for f in orca_ade/*.sh orca_ade/scripts/*.sh scripts/*.sh; do echo "-- $f"; bash -n "$f"; done
+
+      - name: Install linters
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck python3-yaml
+          AL_VER=1.7.12
+          AL_SHA=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          curl -fsSL -o /tmp/actionlint.tgz \
+            "https://github.com/rhysd/actionlint/releases/download/v${AL_VER}/actionlint_${AL_VER}_linux_amd64.tar.gz"
+          echo "${AL_SHA}  /tmp/actionlint.tgz" | sha256sum --check -
+          sudo tar -xzf /tmp/actionlint.tgz -C /usr/local/bin actionlint
+
+      - name: Python syntax
+        run: python3 -m py_compile scripts/*.py orca_ade/scripts/*.py tests/*.py
+
+      - name: Offline regression tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: shellcheck
+        run: shellcheck -S warning orca_ade/*.sh orca_ade/scripts/*.sh scripts/*.sh
+
+      - name: actionlint
+        run: actionlint -color
+
+      - name: YAML parse
+        run: |
+          python3 - <<'PY'
+          import glob, yaml
+          files = sorted(set(
+              glob.glob("orca_ade/**/*.yaml", recursive=True)
+              + glob.glob(".github/workflows/*.yaml")
+              + ["repository.yaml", "orca_ade/config.yaml"]
+          ))
+          for f in files:
+              with open(f) as fh:
+                  yaml.safe_load(fh)
+              print("ok", f)
+          PY
+
+      - name: Config consistency
+        run: |
+          python3 scripts/update_upstream.py --verify
+          python3 - <<'PY'
+          import pathlib, sys, yaml
+          root = pathlib.Path("orca_ade")
+          conf = yaml.safe_load((root / "config.yaml").read_text())
+          expected = {"homeassistant_config", "addon_config", "share"}
+          mounts = conf["map"]
+          if len(mounts) != len(expected) or {m["type"] for m in mounts} != expected:
+              sys.exit("Review changes to the app's mounted directories")
+          if any(m != {"type": m["type"], "read_only": False} for m in mounts):
+              sys.exit("Unexpected mount permissions or paths")
+          if conf.get("hassio_role") != "homeassistant" or not all(
+              conf.get(key) is True for key in ("hassio_api", "homeassistant_api")
+          ):
+              sys.exit("Expected Core access with the homeassistant Supervisor role")
+          elevated = ("privileged", "full_access", "docker_api", "host_pid", "host_network",
+                      "host_ipc", "host_dbus", "host_uts", "devices", "usb", "uart",
+                      "kernel_modules", "udev", "devicetree", "gpio", "auth_api")
+          if any(conf.get(key) for key in elevated):
+              sys.exit("The app must not request additional host privileges")
+          if conf.get("ports") != {"6768/tcp": 6768} or conf["options"]["extra_args"]:
+              sys.exit("Unexpected ports or default serve flags")
+          if "claude" in conf["options"]["install_agents"]:
+              sys.exit("Claude Code requires explicit selection for new installations")
+          print("App permissions and network defaults checked")
+          schema = set(conf["schema"])
+          files = sorted((root / "translations").glob("*.yaml"))
+          if len(files) < 21 or not (root / "translations/en.yaml").is_file():
+              sys.exit("Missing app translations")
+          for path in files:
+              t = yaml.safe_load(path.read_text())
+              if set(t["configuration"]) != schema or set(t["network"]) != set(conf["ports"]):
+                  sys.exit(f"{path}: configuration or network keys differ from the manifest")
+          print(f"Checked {len(files)} translations and {len(schema)} options")
+          PY
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    env:
+      PLATFORM: linux/${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Verify the checked-out revision and app version
+        env:
+          EXPECTED_SHA: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 scripts/update_upstream.py --verify
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        if: matrix.arch == 'arm64'
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build image without pushing
+        run: docker buildx build ./orca_ade --platform "$PLATFORM" --load -t orca-ade-validate:local
+
+      - name: Image runtime checks
+        run: |
+          set -euo pipefail
+          GOT="$(docker run --rm --platform "$PLATFORM" --entrypoint printenv orca-ade-validate:local ORCA_DEFAULT_VERSION)"
+          WANT="$(sed -nE 's/^ARG ORCA_VERSION=(.*)$/\1/p' orca_ade/Dockerfile | head -1)"
+          if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
+            echo "ORCA_DEFAULT_VERSION='$GOT' != ARG '$WANT'"
+            exit 1
+          fi
+          docker run --rm --platform "$PLATFORM" --entrypoint sh orca-ade-validate:local -c \
+            'command -v ip >/dev/null && command -v gh >/dev/null && command -v cmp >/dev/null && command -v ha >/dev/null'
+          echo "ORCA_DEFAULT_VERSION=$GOT, runtime tools ok"
+
+      - name: Smoke test server install + start inside the image
+        run: docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local /opt/orca-ha/scripts/smoke_serve.sh
+
+      - name: Verify startup without a pairing offer
+        run: docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local /opt/orca-ha/scripts/smoke_serve.sh --no-pairing
+
+      - name: Reject unreviewed npm install scripts offline
+        run: |
+          docker run --rm -i --network none --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local -s \
+            < scripts/smoke_npm_policy.sh
+
+      - name: Install and verify all agent CLIs on the native runner
+        if: matrix.arch == 'amd64'
+        timeout-minutes: 25
+        run: |
+          docker run --rm -i --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local -s \
+            < scripts/smoke_agents.sh

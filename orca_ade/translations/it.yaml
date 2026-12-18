@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Indirizzo di pairing
+    description: Indirizzo contattato dai client (IP LAN o Tailscale). "auto" rileva l'IP LAN dell'host tramite l'API Supervisor. Impostalo manualmente se il pairing non riesce.
+  git_snapshot:
+    name: Snapshot Git
+    description: Tiene /homeassistant sotto git per revisione e rollback. Crea un .gitignore che esclude segreti, .storage, database e chiavi private.
+  env_vars:
+    name: Variabili d'ambiente
+    description: Variabili aggiuntive per il daemon e ogni agente (chiavi API, GH_TOKEN, ...). Solo i nomi vengono registrati, mai i valori.
+  show_pairing_on_start:
+    name: Mostra il link di associazione all’avvio
+    description: Disattiva dopo l’associazione per evitare nuovi link nel registro. I dispositivi associati mantengono l’accesso.
+  mobile_pairing:
+    name: Associazione con telefono
+    description: Se il link viene mostrato all’avvio, attiva per un codice QR per telefono o disattiva per un link per computer.
+  install_agents:
+    name: CLI degli agenti
+    description: CLI installate in /data al primo avvio. opencode/pi usano DeepSeek nativamente; claude/codex abilitano l'accesso gestito di Orca; dsh è DeepSeek Harness sperimentale.
+  deepseek_api_key:
+    name: Chiave API DeepSeek
+    description: Esportata come DEEPSEEK_API_KEY (necessaria per DeepSeek Harness, che in modalità headless ignora il proprio archivio credenziali). Salvata nella configurazione e inclusa nei backup.
+  deepseek_base_url:
+    name: URL base DeepSeek
+    description: URL base opzionale compatibile OpenAI (es. un proxy). Esportata come DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Limite di memoria per terminale
+    description: Limite opzionale per terminale, es. 16G. Richiede systemd/cgroup v2 e di solito non funziona in un container.
+  extra_args:
+    name: Argomenti serve aggiuntivi
+    description: Un argomento per voce. --no-pairing ha la precedenza sull’impostazione di avvio.
+network:
+  6768/tcp: Runtime Orca (WebSocket) e pairing

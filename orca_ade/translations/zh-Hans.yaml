@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: 配对地址
+    description: 客户端连接的地址（LAN 或 Tailscale IP）。"auto" 通过 Supervisor API 自动检测主机 LAN IP；配对失败时请手动设置。
+  git_snapshot:
+    name: Git 快照
+    description: 将 /homeassistant 置于 git 下以便审查和回滚。创建 .gitignore 排除密钥、.storage、数据库和私钥。
+  env_vars:
+    name: 环境变量
+    description: 为守护进程和每个代理追加环境变量（API 密钥、GH_TOKEN 等）。日志只记录名称，绝不记录值。
+  show_pairing_on_start:
+    name: 启动时显示配对链接
+    description: 配对后关闭此选项，日志中将不再出现新的配对链接。已配对的设备仍可访问。
+  mobile_pairing:
+    name: 手机配对
+    description: 如果启动时显示配对链接，开启此项可获取手机二维码，关闭则获取桌面端链接。
+  install_agents:
+    name: 代理 CLI
+    description: 首次启动时安装到 /data 的代理 CLI。opencode/pi 原生支持 DeepSeek；claude/codex 启用 Orca 的托管登录；dsh 为实验性 DeepSeek Harness。
+  deepseek_api_key:
+    name: DeepSeek API 密钥
+    description: 导出为 DEEPSEEK_API_KEY（DeepSeek Harness 在无头模式下会忽略自身凭据存储，因此需要它）。保存在应用配置中，因此会包含在备份里。
+  deepseek_base_url:
+    name: DeepSeek 基础 URL
+    description: 可选的 OpenAI 兼容基础 URL（例如代理）。导出为 DEEPSEEK_BASE_URL。
+  terminal_memory_max:
+    name: 终端内存上限
+    description: 可选的每终端内存上限，例如 16G。需要 systemd/cgroup v2，在容器中通常无效。
+  extra_args:
+    name: 额外 serve 参数
+    description: 每项填写一个参数。--no-pairing 优先于启动设置。
+network:
+  6768/tcp: Orca 运行时（WebSocket）与配对

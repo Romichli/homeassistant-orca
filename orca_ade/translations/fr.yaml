@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Adresse de pairing
+    description: Adresse contactée par les clients (IP LAN ou Tailscale). "auto" détecte l'IP LAN de l'hôte via l'API Supervisor. À définir manuellement si le pairing échoue.
+  git_snapshot:
+    name: Snapshot Git
+    description: Garde /homeassistant sous git pour revue et rollback. Crée un .gitignore excluant secrets, .storage, bases de données et clés privées.
+  env_vars:
+    name: Variables d'environnement
+    description: Variables supplémentaires pour le démon et chaque agent (clés API, GH_TOKEN, ...). Seuls les noms sont journalisés, jamais les valeurs.
+  show_pairing_on_start:
+    name: Afficher le lien d’association au démarrage
+    description: Désactivez cette option après l’association pour éviter de nouveaux liens dans le journal. Les appareils associés conservent leur accès.
+  mobile_pairing:
+    name: Association mobile
+    description: Si le lien s’affiche au démarrage, activez cette option pour un code QR sur téléphone ou désactivez-la pour un lien sur ordinateur.
+  install_agents:
+    name: CLI d'agents
+    description: CLI d'agents installées dans /data au premier démarrage. opencode/pi utilisent DeepSeek nativement ; claude/codex activent la connexion gérée d'Orca ; dsh est le DeepSeek Harness expérimental.
+  deepseek_api_key:
+    name: Clé API DeepSeek
+    description: Exportée comme DEEPSEEK_API_KEY (requise par DeepSeek Harness, qui ignore son propre stockage en mode headless). Stockée dans la configuration et incluse dans les sauvegardes.
+  deepseek_base_url:
+    name: URL de base DeepSeek
+    description: URL de base compatible OpenAI facultative (p. ex. un proxy). Exportée comme DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Limite mémoire par terminal
+    description: Plafond optionnel par terminal, p. ex. 16G. Nécessite systemd/cgroup v2, généralement indisponible en conteneur.
+  extra_args:
+    name: Arguments serve supplémentaires
+    description: Un argument par élément. --no-pairing est prioritaire sur le réglage de démarrage.
+network:
+  6768/tcp: Runtime Orca (WebSocket) et pairing

@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Pairing-Adresse
+    description: Adresse, die Clients anwählen (LAN- oder Tailscale-IP). "auto" ermittelt die Host-LAN-IP über die Supervisor-API. Manuell setzen, wenn Pairing fehlschlägt.
+  git_snapshot:
+    name: Git-Snapshot
+    description: Hält /homeassistant unter Git für Review und Rollback. Erstellt eine .gitignore, die Secrets, .storage, Datenbanken und private Schlüssel ausschließt.
+  env_vars:
+    name: Umgebungsvariablen
+    description: Zusätzliche Umgebungsvariablen für Daemon und jeden Agent (API-Keys, GH_TOKEN, ...). Nur Namen werden geloggt, nie Werte.
+  show_pairing_on_start:
+    name: Kopplungslink beim Start anzeigen
+    description: Nach dem Koppeln ausschalten, damit keine neuen Links im Protokoll erscheinen. Gekoppelte Geräte behalten den Zugriff.
+  mobile_pairing:
+    name: Mit Smartphone koppeln
+    description: Wenn beim Start ein Link angezeigt wird, einschalten für einen Smartphone-QR-Code oder ausschalten für einen Desktop-Link.
+  install_agents:
+    name: Agent-CLIs
+    description: Agent-CLIs, die beim ersten Start in /data installiert werden. opencode/pi nutzen DeepSeek nativ; claude/codex ermöglichen Orcas verwalteten Login; dsh ist die experimentelle DeepSeek Harness.
+  deepseek_api_key:
+    name: DeepSeek-API-Key
+    description: Wird als DEEPSEEK_API_KEY exportiert (nötig für DeepSeek Harness, das headless seinen eigenen Credential-Store ignoriert). In der App-Konfiguration gespeichert, daher in Backups.
+  deepseek_base_url:
+    name: DeepSeek-Basis-URL
+    description: Optionale OpenAI-kompatible Basis-URL (z. B. Proxy). Wird als DEEPSEEK_BASE_URL exportiert.
+  terminal_memory_max:
+    name: Terminal-Speicherlimit
+    description: Optionales Limit pro Terminal, z. B. 16G. Benötigt systemd/cgroup v2 und funktioniert im Container meist nicht.
+  extra_args:
+    name: Zusätzliche serve-Argumente
+    description: Ein Argument pro Eintrag. --no-pairing hat Vorrang vor der Starteinstellung.
+network:
+  6768/tcp: Orca-Runtime (WebSocket) und Pairing

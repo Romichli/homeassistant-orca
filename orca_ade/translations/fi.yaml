@@ -1,0 +1,33 @@
+configuration:
+  pairing_address:
+    name: Paritusosoite
+    description: Osoite, johon asiakkaat yhdistävät (LAN- tai Tailscale-IP). "auto" havaitsee isännän LAN-IP:n Supervisor-API:n kautta. Aseta käsin, jos paritus epäonnistuu.
+  git_snapshot:
+    name: Git-tilannekuva
+    description: Pitää /homeassistant-kansion gitissä tarkistusta ja palautusta varten. Luo .gitignore-tiedoston, joka sulkee pois salaisuudet, .storage-kansion, tietokannat ja yksityiset avaimet.
+  env_vars:
+    name: Ympäristömuuttujat
+    description: Lisäympäristömuuttujat daemonille ja jokaiselle agentille (API-avaimet, GH_TOKEN, ...). Vain nimet kirjataan lokiin, ei koskaan arvoja.
+  show_pairing_on_start:
+    name: Näytä pariliitoslinkki käynnistyessä
+    description: Poista käytöstä pariliitoksen jälkeen, jotta lokiin ei tule uusia linkkejä. Liitetyt laitteet säilyttävät käyttöoikeutensa.
+  mobile_pairing:
+    name: Pariliitos puhelimeen
+    description: Kun linkki näytetään käynnistyessä, ota käyttöön saadaksesi QR-koodin puhelimeen tai poista käytöstä saadaksesi linkin tietokoneelle.
+  install_agents:
+    name: Agenttien CLI:t
+    description: Agenttien CLI:t, jotka asennetaan /data-kansioon ensimmäisellä käynnistyksellä. opencode/pi käyttävät DeepSeekiä natiivisti; claude/codex mahdollistavat Orcan hallitun kirjautumisen; dsh on kokeellinen DeepSeek Harness.
+  deepseek_api_key:
+    name: DeepSeek API-avain
+    description: Viedään ympäristöön nimellä DEEPSEEK_API_KEY (tarvitaan DeepSeek Harnessille, joka headless-tilassa ohittaa oman tunnusvarastonsa). Tallennetaan kokoonpanoon ja sisältyy varmuuskopioihin.
+  deepseek_base_url:
+    name: DeepSeek perus-URL
+    description: Valinnainen OpenAI-yhteensopiva perus-URL (esim. välityspalvelin). Viedään nimellä DEEPSEEK_BASE_URL.
+  terminal_memory_max:
+    name: Päätteen muistiraja
+    description: Valinnainen raja päätettä kohti, esim. 16G. Vaatii systemd/cgroup v2:n eikä yleensä toimi kontissa.
+  extra_args:
+    name: Lisäargumentit servelle
+    description: Yksi argumentti kohdetta kohti. --no-pairing ohittaa käynnistysasetuksen.
+network:
+  6768/tcp: Orca-ajoympäristö (WebSocket) ja paritus
