@@ -24,11 +24,17 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
   URLs determine app IDs, so switching URLs can produce a separate app
   with its own data. Keep credentials out of repository URLs.
 
-## First release and app-only revisions
+## First GitHub release
+
+The first GitHub release follows the [automated upstream release process](#automated-upstream-releases)
+for the first stable Orca version after 1.4.313. Leave the existing 1.4.313
+app revisions untagged. They remain in the changelog for users who installed
+the app directly from the repository.
+
+## App-only revisions
 
 1. Check the version and working tree on the exact commit you intend to
-   release. The first release can use the existing tested revision. For new
-   app changes, increment the revision and update the changelog. The live
+   release. For new app changes, increment the revision and update the changelog. The live
    badges read the version fields in `config.yaml` and `orca-checksums.json`
    on `main`. Badge images can be cached.
 
@@ -49,20 +55,21 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
    the app and verify the paired client reconnects. Keep logs private.
 4. With release approval, create a GitHub Release from the tested commit.
    Use the tag `v<app-version>` and the title `Orca ADE <app-version>`.
-   Confirm the tag points to the exact SHA. For the first release include a
-   short description, the [installation instructions](README.md#install),
-   [permissions](README.md#security) and [user guide](orca_ade/DOCS.md).
-   For later revisions use the matching [changelog](orca_ade/CHANGELOG.md)
-   section. Verify the tag and release page after publishing.
+   Use the matching [changelog](orca_ade/CHANGELOG.md) section.
+   Verify the tag points to the exact SHA and check the release page after publishing.
 
 ## Automated upstream releases
 
-The [updater](.github/workflows/auto-update.yaml) runs only for a newer
-Orca version and resets the revision to `-1`. Its publication job pushes a
+The [updater](.github/workflows/auto-update.yaml) checks for updates daily
+at 05:17 UTC. Running it manually on `main` uses the same publication
+process. Only a newer stable Orca version triggers a release, resetting
+the app revision to `-1`. Its publication job pushes a
 tested commit to main, creates a tag and deletes the temporary branch in
 one atomic push. Review branch or tag rules for compatibility with that
 push. A rule requiring pull requests on main would require a change to this
-workflow.
+workflow. The GitHub release notes include the matching changelog entry,
+a brief description and links to the installation instructions, permissions
+and user guide at the published tag.
 
 ## Checks and retries
 

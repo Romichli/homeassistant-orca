@@ -5,8 +5,17 @@ set -euo pipefail
 [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+-1$ ]] || exit 1
 notes="$(mktemp)"
 trap 'rm -f "$notes"' EXIT
-awk -v ver="$VER" '/^## /{if (found) exit; found=($2==ver); next} found' orca_ade/CHANGELOG.md > "$notes"
+docs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VER"
+printf '%s\n' 'Run Orca on Home Assistant OS and connect from your phone or desktop.' > "$notes"
+awk -v ver="$VER" '/^## /{if (found) exit; found=($2==ver); next} found' orca_ade/CHANGELOG.md >> "$notes"
 grep -q '^-' "$notes"
+cat >> "$notes" <<EOF
+
+Back up before installing or updating. Agents have administrator access to Home Assistant Core.
+Keep port 6768 off the public internet.
+
+[Install]($docs/README.md#install) · [Permissions]($docs/README.md#security) · [User guide]($docs/orca_ade/DOCS.md)
+EOF
 # A rerun may already have pushed the tag. Never move an existing tag.
 if git rev-parse --verify -q "refs/tags/v$VER" >/dev/null; then
   test "$(git rev-parse "v$VER^{commit}")" = "$(git rev-parse HEAD)"

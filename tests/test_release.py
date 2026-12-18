@@ -95,6 +95,7 @@ class Publish(unittest.TestCase):
         self.root = Path(tmp.name)
         self.env = {
             "PATH": f"{self.root}:/usr/bin:/bin", "HOME": tmp.name,
+            "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "Fixture/homeassistant-orca",
             "GITHUB_REPOSITORY_OWNER": "Fixture", "VER": "1.2.3-1", "BRANCH": "orca-ci/1-1",
         }
         shutil.copytree(ROOT / "scripts", self.root / "scripts")
@@ -130,6 +131,15 @@ esac''',
                                 text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode == 0, success, result.stderr)
 
+    def check_notes(self):
+        notes = (self.root / "released").read_text()
+        self.assertIn("- Update\n", notes)
+        self.assertNotIn("- Old", notes)
+        self.assertIn("Home Assistant OS", notes)
+        base = "https://github.com/Fixture/homeassistant-orca/blob/v1.2.3-1/"
+        for path in ("README.md#install", "README.md#security", "orca_ade/DOCS.md"):
+            self.assertIn(f"]({base}{path})", notes)
+
     def test_rerun_after_release_api_failure(self):
         self.publish(False)
         self.assertFalse((self.root / "image-calls").exists())
@@ -139,7 +149,7 @@ esac''',
             self.assertIn(self.git("rev-parse", "HEAD") + "\trefs/" + ref, refs)
         (self.root / "allow-release").touch()
         self.publish(True)
-        self.assertEqual((self.root / "released").read_text(), "- Update\n")
+        self.check_notes()
         self.assertFalse((self.root / "image-calls").exists())
 
     def test_release_and_retry_keep_the_same_tag_without_docker(self):
@@ -148,7 +158,7 @@ esac''',
         self.git("fetch", "origin", "--tags")
         self.publish(True)
         self.assertEqual(self.git("rev-parse", "v1.2.3-1"), self.git("rev-parse", "HEAD"))
-        self.assertEqual((self.root / "released").read_text(), "- Update\n")
+        self.check_notes()
         self.assertFalse((self.root / "image-calls").exists())
 
     def test_manual_promotion_still_targets_the_versioned_image(self):

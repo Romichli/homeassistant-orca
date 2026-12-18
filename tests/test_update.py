@@ -114,6 +114,8 @@ class Update(unittest.TestCase):
         self.assertEqual(updater.pins(), ("999.0.0", "999.0.0-1"))
         self.assertEqual(old_rows, updater.VERSIONS.read_text().splitlines()[-5:])
         self.assertTrue(updater.CHANGELOG.read_text().startswith("# Changelog\n\n## 999.0.0-1\n"))
+        self.assertIn("[Orca 999.0.0](https://github.com/stablyai/orca/releases/tag/v999.0.0)",
+                      updater.CHANGELOG.read_text())
 
     def test_malformed_revision_or_arg_before_from(self):
         config = updater.CONFIG.read_text()

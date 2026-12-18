@@ -116,7 +116,7 @@ def apply(current: str, app: str, latest: str, checksums: dict[str, str]) -> Non
     notes = CHANGELOG.read_text()
     if not notes.startswith("# Changelog\n") or f"\n## {new}\n" in notes:
         sys.exit("Invalid changelog or duplicate release")
-    entry = f"\n## {new}\n\n- Update Orca to {latest} after the compatibility smoke test.\n"
+    entry = f"\n## {new}\n\n- Update to [Orca {latest}](https://github.com/stablyai/orca/releases/tag/v{latest}).\n"
     CHANGELOG.write_text(notes.replace("# Changelog\n", "# Changelog\n" + entry, 1))
     CHECKSUMS.write_text(json.dumps(checksums, indent=2) + "\n")
     VERSIONS.write_text(versions)
