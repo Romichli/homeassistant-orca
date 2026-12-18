@@ -7,7 +7,10 @@ for arch in amd64 arm64; do
   report="review-$arch"
   jq -e --arg sha "$GITHUB_SHA" --arg arch "$arch" \
     '.commit == $sha and .arch == $arch' "$report/image.json"
-  test "$(sha256sum "$report/debian.tsv" | cut -d' ' -f1)" = "$(jq -er .debian_sha256 "$report/image.json")"
+  for field in debian:debian.tsv inventory:inventory.json sbom:sbom.spdx.json; do
+    expected="$(jq -er --arg key "${field%:*}_sha256" '.[$key]' "$report/image.json")"
+    test "$(sha256sum "$report/${field#*:}" | cut -d' ' -f1)" = "$expected"
+  done
   if [[ -n "${RECIPIENT:-}" ]]; then test -s "$report/candidate.tar.age"; fi
 done
 python3 scripts/collect_sources.py debian review-{amd64,arm64}/debian.tsv
@@ -17,8 +20,9 @@ git -c safe.directory="$PWD" archive --format=tar "$GITHUB_SHA" orca_ade scripts
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf sources.tar \
   debian build-materials.tar review-{amd64,arm64}/{image.json,debian.tsv,inventory.json,sbom.spdx.json}
 sealed=false
+bash scripts/seal_review.sh sources.tar distribution/sources.tar.age
 if [[ -n "${RECIPIENT:-}" ]]; then
-  age -r "$RECIPIENT" -o distribution/sources.tar.age sources.tar
+  test -s distribution/sources.tar.age
   sealed=true
 fi
 jq -n --arg version "$version" --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \

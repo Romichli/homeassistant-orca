@@ -9,6 +9,28 @@ import tarfile
 from scripts.collect_sources import sha256
 
 
+def check_coverage(inventory, sbom):
+    """Reconcile the independent scan with dpkg, installed JS metadata and HA CLI notices."""
+    app = Path(__file__).resolve().parents[1] / "orca_ade"
+    expected = {(p["name"], p["version"]) for p in inventory["javascript"]}
+    expected.add(("node", inventory["node"].removeprefix("v")))
+    for row in inventory["debian"]:
+        binary, version, _, _ = row.split("\t")
+        expected.add((binary.split(":")[0], version))
+    notices = (app / "licenses/README.md").read_text()
+    modules = re.findall(r"^\| ([^ |]+/[^ |]+) \| (v[\d.]+) \|", notices, re.M)
+    if not modules:
+        raise ValueError("Missing HA CLI module notices")
+    expected.update(modules)
+    go = re.search(r"^\| Go runtime and standard library \| ([\d.]+) \|", notices, re.M)
+    expected.add(("stdlib", "go" + go[1]))
+    actual = {(p["name"], p.get("versionInfo", "")) for p in sbom["packages"]}
+    if expected - actual:
+        raise ValueError(f"Missing from SPDX inventory: {sorted(expected - actual)}")
+    # Debian's gh and the HA CLI also contribute Go executable records.
+    return sorted(actual - expected)
+
+
 def layer_packages(archive, layers):
     """Include packages that later apt operations may have replaced or removed."""
     rows = set()
@@ -92,10 +114,11 @@ def main():
         history = layer_packages(tar, layers)
     report = args.report
     inventory = json.loads((report / "inventory.json").read_text())
+    additional = check_coverage(inventory, sbom)
     (report / "debian.tsv").write_text("\n".join(sorted(history.union(inventory["debian"]))) + "\n")
     (report / "sbom.spdx.json").write_text(json.dumps(sbom, indent=2) + "\n")
     metadata = dict(arch=args.arch, commit=args.commit, config=config, image=image, index=root,
-                    docker_id=args.docker_id, attestation=attestation,
+                    docker_id=args.docker_id, attestation=attestation, additional_packages=additional,
                     archive_sha256=sha256(args.archive), inventory_sha256=sha256(report / "inventory.json"),
                     sbom_sha256=sha256(report / "sbom.spdx.json"), debian_sha256=sha256(report / "debian.tsv"))
     (report / "image.json").write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")

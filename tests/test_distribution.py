@@ -1,0 +1,194 @@
+"""Offline checks for source integrity, OCI identity and manual review gates."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import collect_sources as sources, image_inventory, review_oci
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class Sources(unittest.TestCase):
+    def test_exact_source_versions_and_distinct_historical_revisions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tsv = Path(tmp) / "inventory"
+            tsv.write_text("a\t3+b1\tsrc\t3\nb\t3+b2\tsrc\t3\na\t2\tsrc\t2\n")
+            self.assertEqual(sources.packages(tsv), {("src", "2"), ("src", "3")})
+            with patch.object(sources, "index", return_value=[]):
+                with self.assertRaisesRegex(ValueError, "unavailable"):
+                    sources.resolve(sources.packages(tsv), None, None)
+            tsv.write_text("")
+            with self.assertRaises(ValueError):
+                sources.packages(tsv)
+
+    def test_reject_unsafe_or_duplicate_filenames(self):
+        for name in ("../a", "/etc/fake", "a/b", "..", "a?b"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                sources.file_table(f" {digest(b'x')} 1 {name}\n")
+        with self.assertRaises(ValueError):
+            sources.file_table(f" {digest(b'x')} 1 src.tar\n" * 2)
+
+    def test_bad_download_never_counts_as_verified(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "run"):
+            file = Path(tmp) / "source"
+            file.write_bytes(b"good")
+            for sha, size in ((digest(b"evil"), 4), (digest(b"good"), 1)):
+                with self.assertRaises(ValueError):
+                    sources.fetch("https://example.invalid", file, sha, size)
+
+    def test_descriptor_must_match_every_archived_file(self):
+        tar = b"data"
+        desc = f"Source: test\nVersion: 1\nChecksums-Sha256:\n {digest(tar)} 4 src.tar\n".encode()
+        files = {"src.dsc": desc, "src.tar": tar}
+        record = dict(package="test", version="1", url="https://example.invalid",
+                      files={k: dict(size=len(v), sha256=digest(v)) for k, v in files.items()})
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sources, "fetch") as fetch:
+            fetch.side_effect = lambda url, path, sha, size: path.write_bytes(files[path.name])
+            sources.collect([record], Path(tmp))
+            record["version"] = "2"
+            with self.assertRaisesRegex(ValueError, "descriptor"):
+                sources.collect([record], Path(tmp))
+
+
+class Inventory(unittest.TestCase):
+    def test_sbom_must_cover_the_debian_and_js_inventories(self):
+        packages = {"debian": ["example:arm64\t2\texample\t2"], "node": "v24.0.0",
+                    "javascript": [{"name": "demo", "version": "1.0.0"}]}
+        with self.assertRaises(ValueError) as failure:
+            review_oci.check_coverage(packages, {"packages": []})
+        for missing in ("demo", "example", "github.com/spf13/cobra", "golang.org/x/term", "stdlib"):
+            self.assertIn(missing, str(failure.exception))
+
+    def test_image_selection_checks_subject_and_loaded_config(self):
+        blobs = {}
+
+        def blob(data):
+            payload = json.dumps(data).encode()
+            key = digest(payload)
+            blobs["blobs/sha256/" + key] = payload
+            return {"digest": "sha256:" + key, "size": len(payload)}
+
+        class Archive:
+            def extractfile(self, name):
+                return io.BytesIO(blobs[name])
+
+        config = blob({"architecture": "amd64"})
+        image = blob({"config": config, "layers": []})
+        image["platform"] = {"os": "linux", "architecture": "amd64"}
+        for subject in (image["digest"][7:], "0"*64):
+            statement = blob({"subject": [{"digest": {"sha256": subject}}],
+                              "predicate": {"packages": [{"name": "fixture"}]}})
+            statement["annotations"] = {"in-toto.io/predicate-type": "https://spdx.dev/Document"}
+            attestation = blob({"layers": [statement]})
+            attestation["platform"] = {"os": "unknown", "architecture": "unknown"}
+            attestation["annotations"] = {"vnd.docker.reference.type": "attestation-manifest",
+                                          "vnd.docker.reference.digest": image["digest"]}
+            root = blob({"manifests": [image, attestation]})
+            blobs["index.json"] = json.dumps({"manifests": [root]}).encode()
+            with self.assertRaisesRegex(ValueError, "Docker config"):
+                review_oci.select_image(Archive(), "amd64", "sha256:" + "0"*64)
+            if subject == image["digest"][7:]:
+                result = review_oci.select_image(Archive(), "amd64", config["digest"])
+                self.assertEqual(result[:2], (root["digest"], image["digest"]))
+            else:
+                with self.assertRaisesRegex(ValueError, "Unbound"):
+                    review_oci.select_image(Archive(), "amd64", config["digest"])
+
+    def test_unreviewed_npm_packages_stop_preparation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            meta = folder / "package.json"
+            meta.write_text('{"name":"@npmcli/agent","version":"4.0.2","license":"ISC"}')
+            with patch.object(image_inventory, "DOC", ROOT / "orca_ade/licenses"):
+                index = (image_inventory.DOC / "README.md").read_text()
+                self.assertIn("npm-agent-ISC", str(image_inventory.js_package(folder, index)))
+                meta.write_text(meta.read_text().replace("4.0.2", "4.0.3"))
+                with self.assertRaisesRegex(ValueError, "missing notice"):
+                    image_inventory.js_package(folder, index)
+
+    def test_layer_records_include_removed_or_upgraded_packages(self):
+        blobs, layers = {}, []
+        for version in ("1", "2"):
+            data = (f"Package: libexample\nStatus: install ok installed\n"
+                    f"Source: example ({version})\nVersion: {version}+b1\n").encode()
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w:gz") as layer:
+                entry = tarfile.TarInfo("./var/lib/dpkg/status")
+                entry.size = len(data)
+                layer.addfile(entry, io.BytesIO(data))
+            key = digest(buf.getvalue())
+            blobs["blobs/sha256/" + key] = buf.getvalue()
+            layers.append({"digest": "sha256:" + key})
+        class Archive:
+            def extractfile(self, name):
+                return io.BytesIO(blobs[name])
+        self.assertEqual(review_oci.layer_packages(Archive(), layers),
+                         {"libexample\t1+b1\texample\t1", "libexample\t2+b1\texample\t2"})
+
+
+class Promotion(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.path = self.root / "approved/distribution/review.json"
+        self.path.parent.mkdir(parents=True)
+        for tool, code in {
+            "git": 'echo "$TAG_SHA"',
+            "curl": 'printf sources > "${!#}"',
+            "age": 'cat "${!#}" > "$5"',
+            "skopeo": 'printf index',
+        }.items():
+            script = self.root / tool
+            script.write_text("#!/bin/bash\n" + code + "\n")
+            script.chmod(0o755)
+        version = subprocess.check_output(["python3", "scripts/update_upstream.py", "--verify"],
+                                          text=True, cwd=ROOT).splitlines()[0].split("=")[1]
+        self.env = dict(PATH=f"{self.root}:/usr/bin:/bin", RUNNER_TEMP=tmp.name, GITHUB_REF_TYPE="branch",
+                        REVIEW_RUN="1", GITHUB_SHA="a"*40, TAG_SHA="a"*40, GITHUB_REPOSITORY="test/repo",
+                        GITHUB_SERVER_URL="https://example.invalid", IDENTITY="fixture")
+        self.review = dict(commit=self.env["GITHUB_SHA"], run="1", sealed=True, version=version,
+                           sources_sha256=digest(b"sources"), images={})
+        for arch in ("amd64", "arm64"):
+            archive = self.root / "approved" / ("review-" + arch) / "candidate.tar.age"
+            archive.parent.mkdir()
+            archive.write_bytes(arch.encode())
+            self.review["images"][arch] = dict(archive_sha256=digest(arch.encode()),
+                                               index="sha256:" + digest(b"index"))
+
+    def verify(self, approval=None):
+        self.path.write_text(json.dumps(self.review))
+        self.env["APPROVED"] = approval or digest(self.path.read_bytes())
+        return subprocess.run(["bash", "scripts/verify_distribution.sh"], env=self.env, cwd=ROOT,
+                              capture_output=True, timeout=10).returncode
+
+    def test_matching_archive_and_public_source(self):
+        self.assertEqual(self.verify(), 0)
+
+    def test_wrong_approval_tag_and_unsealed_run_fail_before_download(self):
+        self.assertNotEqual(self.verify("0"*64), 0)
+        self.env["TAG_SHA"] = "b"*40
+        self.assertNotEqual(self.verify(), 0)
+        self.env["TAG_SHA"] = self.env["GITHUB_SHA"]
+        self.review["sealed"] = False
+        self.assertNotEqual(self.verify(), 0)
+        self.assertFalse((self.root / "sources.tar").exists())
+
+    def test_corrupted_public_sources_and_image_archives(self):
+        self.review["sources_sha256"] = digest(b"replacement")
+        self.assertNotEqual(self.verify(), 0)
+        self.assertFalse((self.root / "amd64.tar").exists())
+        self.review["sources_sha256"] = digest(b"sources")
+        self.review["images"]["arm64"]["archive_sha256"] = "0"*64
+        self.assertNotEqual(self.verify(), 0)

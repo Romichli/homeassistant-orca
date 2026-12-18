@@ -2,6 +2,7 @@
 # Only a reviewed, sealed run can reach registry login. Never rebuild on promotion.
 set -euo pipefail
 umask 077
+export -n IDENTITY
 review="$RUNNER_TEMP/approved/distribution/review.json"
 [[ "$APPROVED" =~ ^[a-f0-9]{64}$ ]]
 test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"

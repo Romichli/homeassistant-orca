@@ -30,3 +30,5 @@ docker image save -o "$RUNNER_TEMP/loaded.tar" orca-ade-validate:local
 docker run --rm -i --network none --entrypoint python3 "$id" - \
   < scripts/image_inventory.py > "$report/inventory.json"
 python3 -m scripts.review_oci "$archive" "$report" "$arch" "$id" "$RUNNER_TEMP/loaded.tar" "$commit"
+digest="$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)"
+test "sha256:$digest" = "$(jq -er .index "$report/image.json")"

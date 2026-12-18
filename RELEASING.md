@@ -92,7 +92,66 @@ and user guide at the published tag.
   A failure after the atomic push can leave main and the tag published. Retry
   **failed jobs** in the same run to finish that release.
 - Only the manual `publish-image.yaml` workflow can publish to GitHub Container
-  Registry (GHCR). By default it runs the build checks only. Publishing requires
-  selecting `publish` on main or a matching version tag. Review the
-  [image distribution requirements](orca_ade/licenses/README.md#before-distributing-a-prebuilt-image)
-  first. Publishing an image does not change how Supervisor installs this app.
+  Registry (GHCR). It defaults to [preparation and inspection](#prepare-and-inspect).
+  Publishing an image does not change how Supervisor installs this app.
+
+## Image distribution review
+
+The app still builds locally. Keep `image:` out of the manifest while preparing
+images. A release approval for the repository does not authorize distribution
+of the binaries. The [manual image workflow](.github/workflows/publish-image.yaml)
+has separate preparation and promotion modes.
+
+### Prepare and inspect
+
+1. Run **Prepare or publish reviewed app images** with **publish** unchecked.
+   For a rehearsal, leave the other fields blank. This runs the shared tests
+   on both native runners. Each runner exports one OCI archive including an
+   SPDX SBOM, imports it for the tests and verifies the Docker configuration
+   against the export. An inventory records Debian packages, JavaScript
+   components and license file hashes. Earlier Debian package versions still
+   present in distributed layers count toward the source inventory.
+2. The source job combines the two inventories. It requires the exact source
+   versions in signed Debian Bookworm, updates and security indexes. It checks
+   file sizes and SHA-256 values against the indexes, then cross-checks each
+   source descriptor. The source tar includes Debian source packages, patches,
+   both inventories, SBOMs and this project's build materials. If a version
+   disappears from the mirrors, stop and review the base image or a signed
+   archive snapshot. Never substitute a different version.
+3. Inspect the `review-amd64`, `review-arm64` and `distribution` artifacts.
+   **Treat workflow artifacts and summaries as public.** Without a recipient
+   the workflow saves only review metadata. The raw images and source tar
+   expire with the disposable runners. An unsealed rehearsal cannot be promoted.
+4. To retain a candidate, generate a dedicated [age](https://github.com/FiloSottile/age)
+   key pair offline. Keep the identity private. Set the repository Actions
+   variable `IMAGE_REVIEW_RECIPIENT` to the public `age1…` recipient before
+   preparation. The workflow retains encrypted archives for seven days.
+   Download them promptly. Do not put keys in the repository or workflow inputs.
+
+Review the [distribution checklist](orca_ade/licenses/README.md#before-distributing-a-prebuilt-image)
+for both final platform digests. Check the SBOMs, historical layers, bundled
+Corepack and Yarn code, statically linked components, JavaScript attributions
+and the actual source coverage. A matching filename or declared license
+alone cannot establish permission to redistribute. Check any upstream notice
+changes. Confirm that recipients can obtain the required sources under the
+applicable licenses and keep them available for the relevant period.
+
+### After explicit approval
+
+- Use the exact preparation commit for the release tag. Preserve the approved
+  preparation run ID and the SHA-256 of `distribution/review.json` independently.
+  Check the per-platform file hashes in that document. Decrypt the source
+  archive offline with `age -d -i /private/key -o sources.tar distribution/sources.tar.age`.
+  Verify its `sources_sha256` before use.
+- Make the verified archive available as `orca-sources-<version>.tar` on
+  GitHub Release `v<version>`. Include download instructions, checksums and
+  any other required build materials alongside the binaries. Workflow artifacts
+  are temporary and do not provide durable source access.
+- For manual promotion, configure the dedicated identity as the Actions
+  secret `IMAGE_REVIEW_IDENTITY` only for the trusted workflow. Run at the
+  approved release tag with **publish** selected and enter the run ID and
+  approved review hash. The job checks the run, tag, public source hash,
+  decrypted archives and OCI digests before GHCR login. It copies the
+  reviewed archives and promotes the verified multi-platform index by digest.
+  Confirm the published digests and anonymous access on both architectures.
+  Expired or changed candidates require a new preparation and review.

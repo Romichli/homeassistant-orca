@@ -183,9 +183,7 @@ jobs:
           set -euo pipefail
           report="$RUNNER_TEMP/review-$ARCH"
           test "$(docker image inspect --format '{{.Id}}' orca-ade-validate:local)" = "$(jq -er .docker_id "$report/image.json")"
-          if [[ -n "$RECIPIENT" ]]; then
-            age -r "$RECIPIENT" -o "$report/candidate.tar.age" "$RUNNER_TEMP/candidate.tar"
-          fi
+          bash scripts/seal_review.sh "$RUNNER_TEMP/candidate.tar" "$report/candidate.tar.age"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.prepare_image
