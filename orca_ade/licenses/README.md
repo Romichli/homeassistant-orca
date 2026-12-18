@@ -24,9 +24,27 @@ checksums and the release's [go.sum](https://github.com/home-assistant/cli/blob/
 | golang.org/x/sys | v0.48.0 | [Go license](Go-LICENSE), [patent grant](Go-PATENTS) |
 | golang.org/x/term | v0.46.0 | [Go license](Go-LICENSE), [patent grant](Go-PATENTS) |
 
-The image starts from [Node.js on Debian](https://github.com/nodejs/docker-node).
-See `/usr/local/LICENSE` for Node.js, `/usr/local/lib/node_modules/npm/LICENSE`
-for npm, and package-specific licenses in the installed dependency trees.
+The [Node.js base image](https://github.com/nodejs/docker-node) retains the
+[docker-node entrypoint](https://github.com/nodejs/docker-node/blob/b88a487c8c7dc48b1990f1321fec1b15074b6387/24/bookworm-slim/docker-entrypoint.sh)
+under the [MIT license](docker-node-LICENSE). See `/usr/local/LICENSE` for
+Node.js and its bundled notices, `/usr/local/lib/node_modules/npm/LICENSE`
+for npm (Artistic 2.0), `/usr/local/lib/node_modules/corepack/LICENSE.md`
+for Corepack (MIT) and `/opt/yarn-v*/LICENSE` for Yarn Classic (BSD-2-Clause).
+Keep the notices in each dependency tree. Additional npm attributions follow.
+
+- [@npmcli/agent 4.0.2](https://github.com/npm/agent/tree/db7852869c74ceb8985d7c36b291a2e7a866741c)
+  identifies GitHub Inc. as author and declares ISC. The [ISC text](npm-agent-ISC)
+  uses the [SPDX template](https://spdx.org/licenses/ISC.html) with the
+  package's author attribution. Upstream supplies no separate license file.
+- [@sigstore/verify 3.1.1](https://github.com/sigstore/sigstore-js/tree/c1dc7d4778a450787fc72b083f2490ad02b714c6)
+  is copyright 2023 The Sigstore Authors, under [Apache 2.0](Apache-2.0).
+- [spdx-license-ids 3.0.23](https://github.com/jslicense/spdx-license-ids/tree/a2a975daf48bbc2afdc8e7c304405b44c656fd53)
+  uses [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [spdx-exceptions 2.5.0](https://github.com/jslicense/spdx-exceptions.json/blob/3aa64bec339abc6a3eca00c3436aaa7e154b8799/README.md)
+  includes SPDX exception identifiers from the Linux Foundation and its
+  contributors, copyright 2010–2015, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  Kyle E. Mitchell compiled the list. This app leaves it unchanged.
+
 Debian package notices live in `/usr/share/doc/<package>/copyright`. Common
 license texts are in `/usr/share/common-licenses/`. The image build generates
 `debian-packages.tsv` here with installed binary and source package versions.

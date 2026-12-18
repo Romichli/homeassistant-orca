@@ -1,0 +1,156 @@
+"""Collect exact Debian sources from signed Bookworm indexes into a fresh directory."""
+import argparse
+import concurrent.futures
+import datetime
+import email.utils
+import hashlib
+import json
+import lzma
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+SUITES = ("bookworm", "bookworm-updates", "bookworm-security")
+KEYRING = "/usr/share/keyrings/debian-archive-keyring.gpg"
+
+
+def packages(inventory):
+    result = set()
+    for line in inventory.read_text().splitlines():
+        binary, version, source, revision = line.split("\t")
+        if not all((binary, version, source, revision)):
+            raise ValueError("Incomplete package inventory")
+        result.add((source, revision))
+    if not result:
+        raise ValueError("Empty package inventory")
+    return result
+
+
+def fetch(url, path, digest=None, size=None):
+    subprocess.run(["curl", "-q", "--proto", "=https", "-fsSL", "--retry", "4",
+                    "--retry-all-errors", "--connect-timeout", "15", "--max-time", "300",
+                    "-o", str(path), url], check=True)
+    if digest and (path.stat().st_size != size or sha256(path) != digest):
+        raise ValueError(f"Incorrect size or SHA-256 for {path.name}")
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def field(text, key):
+    value, = re.findall(rf"^{key}: (.+)$", text, re.M)
+    return value
+
+
+def file_table(text):
+    files = {}
+    for digest, size, name in re.findall(r"^ ([a-f0-9]{64}) +(\d+) (\S+)$", text, re.M):
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+~-]*", name) or name in files:
+            raise ValueError(f"Invalid source filename {name}")
+        files[name] = {"sha256": digest, "size": int(size)}
+    if not files:
+        raise ValueError("Missing source checksums")
+    return files
+
+
+def index(suite, base, tmp, evidence):
+    url = f"{base}/dists/{suite}"
+    release = evidence / f"{suite}.InRelease"
+    fetch(f"{url}/InRelease", release)
+    subprocess.run(["gpgv", "--keyring", KEYRING, str(release)], check=True)
+    text = release.read_text()
+    if field(text, "Codename") != suite:
+        raise ValueError("Unexpected index codename")
+    if "\nValid-Until:" in text:
+        expires = email.utils.parsedate_to_datetime(field(text, "Valid-Until"))
+        if expires <= datetime.datetime.now(datetime.timezone.utc):
+            raise ValueError(f"Expired {suite} index")
+    elif suite != "bookworm":
+        issued = email.utils.parsedate_to_datetime(field(text, "Date"))
+        if datetime.datetime.now(datetime.timezone.utc) - issued > datetime.timedelta(days=7):
+            raise ValueError(f"Stale {suite} index")
+    (digest, size), = re.findall(r"^ +([a-f0-9]{64}) +(\d+) main/source/Sources.xz$", text, re.M)
+    path = tmp / f"{suite}.xz"
+    fetch(f"{url}/main/source/by-hash/SHA256/{digest}", path, digest, int(size))
+    with lzma.open(path, "rt") as stream:
+        lines = []
+        for line in stream:
+            if line.strip():
+                lines.append(line)
+            elif lines:
+                yield "".join(lines)
+                lines.clear()
+        if lines:
+            yield "".join(lines)
+
+
+def resolve(needed, tmp, evidence):
+    found = {}
+    names = {name for name, _ in needed}
+    for suite in SUITES:
+        base = "https://deb.debian.org/debian" + ("-security" if suite.endswith("-security") else "")
+        for stanza in index(suite, base, tmp, evidence):
+            name = field(stanza, "Package")
+            if name not in names:
+                continue
+            key = name, field(stanza, "Version")
+            if key not in needed:
+                continue
+            directory = field(stanza, "Directory")
+            if not re.fullmatch(r"pool/(?:updates/)?main/[a-z0-9]+/[a-z0-9][a-z0-9+.-]*", directory):
+                raise ValueError("Invalid source pool path")
+            files = file_table(stanza)
+            if key in found and found[key]["files"] != files:
+                raise ValueError(f"Conflicting source records for {key}")
+            found[key] = dict(package=name, version=key[1], suite=suite,
+                              url=f"{base}/{directory}", files=files)
+    if needed - found.keys():
+        raise ValueError(f"Exact Debian sources unavailable: {sorted(needed - found.keys())}")
+    return [found[key] for key in sorted(found)]
+
+
+def collect(records, out):
+    jobs = {}
+    for record in records:
+        for name, attrs in record["files"].items():
+            if name in jobs and jobs[name][1] != attrs:
+                raise ValueError(f"Conflicting contents for {name}")
+            jobs[name] = (record["url"] + "/" + name, attrs)
+
+    def download(name):
+        url, attrs = jobs[name]
+        fetch(url, out / name, attrs["sha256"], attrs["size"])
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(download, sorted(jobs)))
+    for record in records:
+        files = record["files"]
+        dsc, = [name for name in files if name.endswith(".dsc")]
+        text = (out / dsc).read_text()
+        if (field(text, "Source") != record["package"] or field(text, "Version") != record["version"]
+                or file_table(text) != {k: v for k, v in files.items() if k != dsc}):
+            raise ValueError(f"Source descriptor mismatch for {dsc}")
+    print(f"Verified {len(records)} source versions and {len(jobs)} source files")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("inventories", type=Path, nargs="+")
+    args = parser.parse_args()
+    needed = set().union(*(packages(path) for path in args.inventories))
+    args.output.mkdir()
+    with tempfile.TemporaryDirectory() as tmp:
+        records = resolve(needed, Path(tmp), args.output)
+    collect(records, args.output)
+    (args.output / "sources.json").write_text(json.dumps(records, indent=2, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__":
+    main()

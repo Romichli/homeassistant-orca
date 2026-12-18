@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Keep the raw sources outside the directory uploaded to the public repository.
+set -euo pipefail
+version="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+mkdir distribution
+for arch in amd64 arm64; do
+  report="review-$arch"
+  jq -e --arg sha "$GITHUB_SHA" --arg arch "$arch" \
+    '.commit == $sha and .arch == $arch' "$report/image.json"
+  test "$(sha256sum "$report/debian.tsv" | cut -d' ' -f1)" = "$(jq -er .debian_sha256 "$report/image.json")"
+  if [[ -n "${RECIPIENT:-}" ]]; then test -s "$report/candidate.tar.age"; fi
+done
+python3 scripts/collect_sources.py debian review-{amd64,arm64}/debian.tsv
+cp debian/sources.json distribution/
+# Include the exact inventories, image build recipe, helper scripts and notices.
+git -c safe.directory="$PWD" archive --format=tar "$GITHUB_SHA" orca_ade scripts > build-materials.tar
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf sources.tar \
+  debian build-materials.tar review-{amd64,arm64}/{image.json,debian.tsv,inventory.json,sbom.spdx.json}
+sealed=false
+if [[ -n "${RECIPIENT:-}" ]]; then
+  age -r "$RECIPIENT" -o distribution/sources.tar.age sources.tar
+  sealed=true
+fi
+jq -n --arg version "$version" --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+  --arg sources "$(sha256sum sources.tar | cut -d' ' -f1)" --argjson sealed "$sealed" \
+  --slurpfile amd review-amd64/image.json --slurpfile arm review-arm64/image.json \
+  '{version:$version, commit:$sha, run:$run, sealed:$sealed, sources_sha256:$sources,
+    images:{amd64:$amd[0], arm64:$arm[0]}}' > distribution/review.json
+{
+  echo "## Image distribution review"
+  echo "Sealed archives retained for seven days: $sealed"
+  echo
+  sha256sum distribution/review.json
+  echo
+  sha256sum sources.tar
+} >> "$GITHUB_STEP_SUMMARY"

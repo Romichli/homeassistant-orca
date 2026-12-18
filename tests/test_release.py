@@ -88,12 +88,20 @@ class ReleaseWorkflows(unittest.TestCase):
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         jobs = workflow["jobs"]
         self.assertEqual(jobs["verify"]["uses"], "./.github/workflows/build.yaml")
-        self.assertEqual(jobs["build"]["needs"], "verify")
-        self.assertEqual(jobs["manifest"]["needs"], "build")
-        for name in ("build", "manifest"):
-            self.assertIn("inputs.publish == true &&", jobs[name]["if"])
-            self.assertIn("refs/heads/main", jobs[name]["if"])
-            self.assertEqual(jobs[name]["permissions"]["packages"], "write")
+        self.assertTrue(jobs["verify"]["with"]["prepare_image"])
+        self.assertEqual(jobs["sources"]["needs"], "verify")
+        self.assertEqual([name for name, spec in jobs.items()
+                          if spec.get("permissions", {}).get("packages") == "write"], ["promote"])
+        promotion = jobs["promote"]
+        self.assertIn("inputs.publish == true &&", promotion["if"])
+        self.assertIn("refs/heads/main", promotion["if"])
+        steps = str(promotion["steps"])
+        self.assertLess(steps.index("verify_distribution.sh"), steps.index("docker/login-action"))
+        self.assertNotIn("build-push-action", steps)
+        self.assertNotIn("docker buildx build", steps)
+        self.assertIn("skopeo copy --all --preserve-digests", steps)
+        self.assertIn("inputs.review_sha256", steps)
+        self.assertIn("inputs.review_run", steps)
 
 
 class Publish(unittest.TestCase):
