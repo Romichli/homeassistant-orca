@@ -1,5 +1,5 @@
 name: Orca ADE (headless)
-version: "1.4.314-1"
+version: "1.4.314-2"
 slug: orca_ade
 description: >-
   Independent community app for the headless Orca server. Pair a desktop or

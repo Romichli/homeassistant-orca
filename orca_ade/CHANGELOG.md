@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.314-2
+
+- Include additional license notices for the Node.js base image and bundled npm dependencies.
+- Check both platform images against their package inventories and collect the corresponding Debian sources before distribution.
+- Keep the bundled Orca version at 1.4.314. Home Assistant continues to build the app locally.
+
 ## 1.4.314-1
 
 - Update to [Orca 1.4.314](https://github.com/stablyai/orca/releases/tag/v1.4.314).
