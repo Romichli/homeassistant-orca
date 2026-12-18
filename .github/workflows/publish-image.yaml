@@ -112,8 +112,11 @@ jobs:
             refs+=("$image@$digest")
           done
           docker buildx imagetools create -t "$image:$version" "${refs[@]}"
-          docker buildx imagetools inspect --raw "$image:$version" |
-            jq -e --slurpfile approved "$review" '
-              ([.manifests[] | select(.platform.os=="linux") | .digest] | sort)
-              == ([$approved[0].images[].image] | sort)'
-          bash scripts/promote_latest.sh "$version"
+          skopeo inspect --raw "docker://$image:$version" > "$RUNNER_TEMP/index.json"
+          jq -e --slurpfile approved "$review" '
+            ([.manifests[].digest] | sort) == ([$approved[0].images[] | .image, .attestation] | sort)
+            and all(.manifests[] | select(.platform.os=="linux");
+              .digest == $approved[0].images[.platform.architecture].image)
+            and ([.manifests[] | select(.platform.os=="linux")] | length == 2)' "$RUNNER_TEMP/index.json"
+          digest="$(sha256sum "$RUNNER_TEMP/index.json" | cut -d' ' -f1)"
+          bash scripts/promote_latest.sh "$version" "sha256:$digest"

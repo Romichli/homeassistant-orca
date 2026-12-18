@@ -7,6 +7,7 @@ review="$RUNNER_TEMP/approved/distribution/review.json"
 test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"
 version="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
 if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+test "$(git rev-parse --verify "refs/tags/v$version^{commit}")" = "$GITHUB_SHA"
 jq -e --arg version "$version" --arg sha "$GITHUB_SHA" --arg run "$REVIEW_RUN" \
   '.sealed == true and .version == $version and .commit == $sha and .run == $run
     and (.images | keys) == ["amd64","arm64"]' "$review"

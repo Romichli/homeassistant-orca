@@ -177,12 +177,14 @@ esac''',
         self.check_notes()
         self.assertFalse((self.root / "image-calls").exists())
 
-    def test_manual_promotion_still_targets_the_versioned_image(self):
-        subprocess.run(["bash", "scripts/promote_latest.sh", self.env["VER"]],
+    def test_manual_promotion_targets_the_checked_index_by_digest(self):
+        digest = "sha256:" + "a" * 64
+        self.git("tag", "v" + self.env["VER"])
+        subprocess.run(["bash", "scripts/promote_latest.sh", self.env["VER"], digest],
                        cwd=self.root, env=self.env, check=True, capture_output=True, timeout=15)
         image = "ghcr.io/fixture/homeassistant-orca"
         self.assertEqual((self.root / "image-calls").read_text().strip(),
-                         f"buildx imagetools create -t {image}:latest {image}:1.2.3-1")
+                         f"buildx imagetools create -t {image}:latest {image}@{digest}")
 
     def test_concurrent_main_update_prevents_tag_and_promotion(self):
         self.git("checkout", "main")

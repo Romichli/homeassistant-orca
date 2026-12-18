@@ -182,7 +182,7 @@ jobs:
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/review-$ARCH"
-          test "$(docker image inspect --format '{{.Id}}' orca-ade-validate:local)" = "$(jq -er .config "$report/image.json")"
+          test "$(docker image inspect --format '{{.Id}}' orca-ade-validate:local)" = "$(jq -er .docker_id "$report/image.json")"
           if [[ -n "$RECIPIENT" ]]; then
             age -r "$RECIPIENT" -o "$report/candidate.tar.age" "$RUNNER_TEMP/candidate.tar"
           fi

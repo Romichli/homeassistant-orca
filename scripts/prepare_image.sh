@@ -26,6 +26,7 @@ docker buildx build ./orca_ade --platform "$PLATFORM" --sbom=true \
   --label "org.opencontainers.image.documentation=$project/blob/$commit/orca_ade/licenses/README.md"
 skopeo copy "oci-archive:$archive" docker-daemon:orca-ade-validate:local
 id="$(docker image inspect --format '{{.Id}}' orca-ade-validate:local)"
+docker image save -o "$RUNNER_TEMP/loaded.tar" orca-ade-validate:local
 docker run --rm -i --network none --entrypoint python3 "$id" - \
   < scripts/image_inventory.py > "$report/inventory.json"
-python3 scripts/review_oci.py "$archive" "$report" "$arch" "$id" "$commit"
+python3 -m scripts.review_oci "$archive" "$report" "$arch" "$id" "$RUNNER_TEMP/loaded.tar" "$commit"
