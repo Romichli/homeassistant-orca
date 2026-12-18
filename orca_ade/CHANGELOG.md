@@ -4,7 +4,7 @@
 
 - Include additional license notices for the Node.js base image and bundled npm dependencies.
 - Check both platform images against their package inventories and collect the corresponding Debian sources before distribution.
-- Keep the bundled Orca version at 1.4.314. Home Assistant continues to build the app locally.
+- Keep the bundled Orca version at 1.4.314. Repository installs can now download the verified image from GitHub Container Registry.
 
 ## 1.4.314-1
 

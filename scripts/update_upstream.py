@@ -87,7 +87,10 @@ def pins() -> tuple[str, str]:
         r"^FROM .+\n(?:.*\n)*?ARG ORCA_VERSION=", docker, re.M
     ):
         sys.exit("Invalid or misplaced ORCA_VERSION pin")
-    app = single(r'^version: "([^"]+)"$', CONFIG.read_text())
+    manifest = CONFIG.read_text()
+    if single(r"^image:(.*)$", manifest) != ' "ghcr.io/rboeters/homeassistant-orca"':
+        sys.exit("Expected the public multi-platform image without a tag")
+    app = single(r'^version: "([^"]+)"$', manifest)
     row = single(r"^\| Orca server \| `stablyai/orca` \| `([^`]+)` \|$", VERSIONS.read_text())
     if row != current or not re.fullmatch(re.escape(current) + r"-[1-9][0-9]*", app):
         sys.exit("Inconsistent Dockerfile, config.yaml or VERSIONS.md")

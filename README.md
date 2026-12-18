@@ -30,8 +30,9 @@ port **6768** to the internet. Keep links, QR codes and logs private.
 
 You need Home Assistant OS on **amd64** or **aarch64** with **Supervisor
 2026.07.1 or later**, outbound internet, free disk space and an
-[Orca client](https://orca.dev/). Allow several
-minutes for installation. **Supervisor builds locally with either method.**
+[Orca client](https://orca.dev/). Supervisor downloads the [prebuilt image](https://github.com/rboeters/homeassistant-orca/pkgs/container/homeassistant-orca)
+for the app version and your host architecture. The first start still downloads
+the Orca server and selected agents. Allow several minutes for these downloads.
 Choose one method. Only one installation can use port 6768. Update an
 existing installation from its own app page to keep its data.
 
@@ -71,6 +72,10 @@ copied apps from the app catalog.
    the menu and find **Orca ADE (headless)** under **Local apps**.
 3. Select **Install**. For updates, replace the files in the same folder and
    check for updates again.
+
+A local copy also uses the published image. To test changes to the Dockerfile
+or runtime scripts, remove the `image:` line from your local `config.yaml`
+before installing or rebuilding. Keep that change out of the repository.
 
 ## First start
 

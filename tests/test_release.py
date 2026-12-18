@@ -1,4 +1,6 @@
 """Simulate publication without credentials, network or a Docker daemon."""
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,9 +30,9 @@ class ReleaseWorkflows(unittest.TestCase):
                     if action and not action.startswith("./"):
                         self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$", path.name)
 
-    def test_local_builds_have_no_registry_access(self):
+    def test_only_published_images_are_used_and_automatic_jobs_cannot_push(self):
         manifest = yaml.safe_load((ROOT / "orca_ade/config.yaml").read_text())
-        self.assertNotIn("image", manifest)
+        self.assertEqual(manifest["image"], "ghcr.io/rboeters/homeassistant-orca")
         for name in ("validate", "auto-update", "build"):
             with self.subTest(name=name):
                 source = (WORKFLOWS / f"{name}.yaml").read_text()
@@ -44,8 +46,12 @@ class ReleaseWorkflows(unittest.TestCase):
         self.assertEqual(jobs["release"]["uses"], "./.github/workflows/build.yaml")
         ref = "${{ needs.bump.outputs.release_ref }}"
         self.assertEqual(jobs["release"]["with"]["ref"], ref)
-        self.assertIn("release", jobs["publish"]["needs"])
-        self.assertEqual(jobs["publish"]["steps"][0]["with"]["ref"], ref)
+        self.assertTrue(jobs["release"]["with"]["prepare_image"])
+        self.assertIn("release", jobs["review"]["needs"])
+        self.assertNotIn("publish", jobs)
+        self.assertNotIn("refs/heads/main ", str(jobs["bump"]))
+        for forbidden in ("publish_release.sh", "activate_release.sh", "refs/tags/", "gh release create"):
+            self.assertNotIn(forbidden, str(jobs))
         self.assertEqual(jobs["notify"]["if"], "failure()")
         self.assertCountEqual(jobs["notify"]["needs"], set(jobs) - {"notify"})
         checks = yaml.safe_load((WORKFLOWS / "build.yaml").read_text())["jobs"]
@@ -72,10 +78,11 @@ class ReleaseWorkflows(unittest.TestCase):
             self.assertEqual(step["env"]["CHECKSUMS"], "${{ needs.check.outputs.checksums }}")
             self.assertIn("orca_ade/orca-checksums.json", step["run"])
         self.assertIn('--expected-checksums "$CHECKSUMS"', bump["run"])
-        publish = jobs["publish"]["steps"][-1]
-        self.assertEqual(publish["env"]["EXPECTED_SHA"], jobs["release"]["with"]["ref"])
-        self.assertIn("git rev-parse HEAD", publish["run"])
-        self.assertIn("update_upstream.py --verify", publish["run"])
+        sources = yaml.safe_load((WORKFLOWS / "build.yaml").read_text())["jobs"]["sources"]
+        self.assertCountEqual(sources["needs"], ["lint", "build"])
+        self.assertEqual(sources["steps"][1]["with"]["ref"], "${{ inputs.ref }}")
+        self.assertEqual(sources["steps"][3]["env"]["EXPECTED_SHA"], "${{ inputs.ref }}")
+        self.assertNotIn("$GITHUB_SHA", (ROOT / "scripts/prepare_sources.sh").read_text())
 
     def test_ghcr_requires_manual_opt_in(self):
         workflow = yaml.safe_load((WORKFLOWS / "publish-image.yaml").read_text())
@@ -89,12 +96,17 @@ class ReleaseWorkflows(unittest.TestCase):
         jobs = workflow["jobs"]
         self.assertEqual(jobs["verify"]["uses"], "./.github/workflows/build.yaml")
         self.assertTrue(jobs["verify"]["with"]["prepare_image"])
-        self.assertEqual(jobs["sources"]["needs"], "verify")
+        self.assertEqual(jobs["stage"]["if"], "inputs.publish == true")
+        self.assertIn("refs/heads/orca-ci/", str(jobs["stage"]["steps"]))
+        self.assertIn("refs/heads/release-candidate/", str(jobs["stage"]["steps"]))
+        self.assertEqual(jobs["activate"]["needs"], "promote")
+        self.assertEqual(jobs["notify"]["if"], "failure()")
+        self.assertCountEqual(jobs["notify"]["needs"], set(jobs) - {"notify"})
         self.assertEqual([name for name, spec in jobs.items()
                           if spec.get("permissions", {}).get("packages") == "write"], ["promote"])
         promotion = jobs["promote"]
-        self.assertIn("inputs.publish == true &&", promotion["if"])
-        self.assertIn("refs/heads/main", promotion["if"])
+        self.assertEqual(promotion["needs"], "stage")
+        self.assertEqual(promotion["permissions"]["contents"], "read")
         steps = str(promotion["steps"])
         self.assertLess(steps.index("verify_distribution.sh"), steps.index("docker/login-action"))
         self.assertNotIn("build-push-action", steps)
@@ -102,6 +114,8 @@ class ReleaseWorkflows(unittest.TestCase):
         self.assertIn("skopeo copy --all --preserve-digests", steps)
         self.assertIn("inputs.review_sha256", steps)
         self.assertIn("inputs.review_run", steps)
+        self.assertLess(steps.index("check_public_image.sh"), steps.index("promote_latest.sh"))
+        self.assertIn("activate_release.sh", str(jobs["activate"]["steps"]))
 
 
 class Publish(unittest.TestCase):
@@ -112,15 +126,18 @@ class Publish(unittest.TestCase):
         self.env = {
             "PATH": f"{self.root}:/usr/bin:/bin", "HOME": tmp.name,
             "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "Fixture/homeassistant-orca",
-            "GITHUB_REPOSITORY_OWNER": "Fixture", "VER": "1.2.3-1", "BRANCH": "orca-ci/1-1",
+            "GITHUB_REPOSITORY_OWNER": "Fixture", "VER": "1.2.3-1", "GITHUB_REF_NAME": "orca-ci/1.2.3-1/42-1",
+            "RUNNER_TEMP": tmp.name, "REVIEW_RUN": "42", "IDENTITY": "fixture",
         }
         shutil.copytree(ROOT / "scripts", self.root / "scripts")
         (self.root / "orca_ade").mkdir()
         (self.root / "orca_ade/CHANGELOG.md").write_text("# Log\n## 1.2.3-1\n- Update\n## 0.1.0-1\n- Old\n")
         for tool, body in {
+            "age": 'cat "${!#}" > "$5"',
             "docker": 'echo "$*" >> image-calls',
             "gh": '''case "$2" in
-  view) test -e released ;;
+  view) test -e released && jq -Rs '{body:.,isPrerelease:true}' released ;;
+  edit) test -e released && touch stable ;;
   create) test -f allow-release && cat "${!#}" > released ;;
   *) exit 1 ;;
 esac''',
@@ -132,20 +149,47 @@ esac''',
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.org")
         self.git("remote", "add", "origin", str(self.root / "remote"))
-        self.git("commit", "--allow-empty", "-m", "base")
+        config = self.root / "orca_ade/config.yaml"
+        config.write_text('version: "1.2.2-2"\n')
+        self.git("add", "orca_ade/config.yaml")
+        self.git("commit", "-m", "base")
         self.git("push", "origin", "main")
         self.git("checkout", "--detach")
-        self.git("commit", "--allow-empty", "-m", "candidate")
-        self.git("push", "origin", "HEAD:refs/heads/orca-ci/1-1")
+        config.write_text('version: "1.2.3-1"\n')
+        self.git("commit", "-am", "candidate")
+        self.git("push", "origin", "HEAD:refs/heads/" + self.env["GITHUB_REF_NAME"])
+        self.env["GITHUB_SHA"] = self.git("rev-parse", "HEAD")
+        (self.root / "scripts/update_upstream.py").write_text('print("version=1.2.3-1")')
+        self.run_meta = dict(id=42, conclusion="success", head_branch="main", event="schedule",
+                             head_repository={"full_name": self.env["GITHUB_REPOSITORY"]},
+                             head_sha=self.git("rev-parse", "origin/main"), path=".github/workflows/auto-update.yaml")
+        dist = self.root / "approved/distribution"
+        dist.mkdir(parents=True)
+        (dist / "sources.tar.age").write_bytes(b"fixture")
+        self.review = dict(commit=self.env["GITHUB_SHA"], run="42", sealed=True, version="1.2.3-1",
+                           sources_sha256=hashlib.sha256(b"fixture").hexdigest(), images={"amd64": {}, "arm64": {}})
+        self.approve()
+
+    def approve(self):
+        data = json.dumps(self.review).encode()
+        (self.root / "approved/distribution/review.json").write_bytes(data)
+        self.env["APPROVED"] = hashlib.sha256(data).hexdigest()
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, env=self.env,
                                        text=True, stderr=subprocess.PIPE).strip()
 
-    def publish(self, success):
-        result = subprocess.run(["bash", "scripts/publish_release.sh"], cwd=self.root, env=self.env,
+    def execute(self, script, success):
+        result = subprocess.run(["bash", "scripts/" + script + ".sh"], cwd=self.root, env=self.env,
                                 text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode == 0, success, result.stderr)
+
+    def prepare(self, success=True):
+        (self.root / "run.json").write_text(json.dumps(self.run_meta))
+        self.execute("check_preparation", success)
+
+    def publish(self, success=True):
+        self.execute("publish_release", success)
 
     def check_notes(self):
         notes = (self.root / "released").read_text()
@@ -156,26 +200,84 @@ esac''',
         for path in ("README.md#install", "README.md#security", "orca_ade/DOCS.md"):
             self.assertIn(f"]({base}{path})", notes)
 
-    def test_rerun_after_release_api_failure(self):
+    def test_only_successful_preparation_of_this_base_and_branch(self):
+        self.prepare()
+        for key, bad in (("conclusion", "failure"), ("head_sha", self.env["GITHUB_SHA"]),
+                         ("event", "pull_request"), ("id", 1), ("path", "other.yaml")):
+            saved = self.run_meta[key]
+            self.run_meta[key] = bad
+            self.prepare(False)
+            self.run_meta[key] = saved
+        branch = self.env["GITHUB_REF_NAME"] = "release-candidate/manual"
+        self.git("push", "origin", "HEAD:refs/heads/" + branch)
+        self.prepare(False)
+        self.run_meta.update(head_sha=self.env["GITHUB_SHA"], event="workflow_dispatch",
+                             path=".github/workflows/publish-image.yaml", head_branch=branch)
+        self.prepare()
+
+    def test_corrupt_or_unapproved_sources_cannot_create_a_tag(self):
+        self.env["APPROVED"] = "0"*64
         self.publish(False)
-        self.assertFalse((self.root / "image-calls").exists())
+        self.review["commit"] = "a"*40
+        self.approve()
+        self.publish(False)
+        self.review["commit"] = self.env["GITHUB_SHA"]
+        self.approve()
+        (self.root / "approved/distribution/sources.tar.age").write_bytes(b"wrong")
+        self.publish(False)
+        self.assertNotIn("refs/tags/", self.git("ls-remote", "--refs", "origin"))
+
+    def test_retry_after_release_api_failure_leaves_catalog_unchanged_until_activation(self):
+        self.prepare()
+        self.publish(False)
+        refs = self.git("ls-remote", "--refs", "origin")
+        self.assertIn("orca-ci/", refs)
+        self.assertIn(self.run_meta["head_sha"] + "\trefs/heads/main", refs)
+        self.assertIn(self.env["GITHUB_SHA"] + "\trefs/tags/v1.2.3-1", refs)
+        (self.root / "allow-release").touch()
+        self.git("fetch", "origin", "--tags")
+        self.publish()
+        self.publish()
+        self.check_notes()
+        self.assertFalse((self.root / "stable").exists())
+        self.review["images"]["amd64"] = {"image": "another candidate"}
+        self.approve()
+        self.publish(False)
+        self.execute("activate_release", True)
+        self.execute("activate_release", True)
         refs = self.git("ls-remote", "--refs", "origin")
         self.assertNotIn("orca-ci/", refs)
-        for ref in ("heads/main", "tags/v1.2.3-1"):
-            self.assertIn(self.git("rev-parse", "HEAD") + "\trefs/" + ref, refs)
-        (self.root / "allow-release").touch()
-        self.publish(True)
-        self.check_notes()
-        self.assertFalse((self.root / "image-calls").exists())
+        self.assertIn(self.env["GITHUB_SHA"] + "\trefs/heads/main", refs)
+        self.assertTrue((self.root / "stable").exists())
 
-    def test_release_and_retry_keep_the_same_tag_without_docker(self):
-        (self.root / "allow-release").touch()
-        self.publish(True)
-        self.git("fetch", "origin", "--tags")
-        self.publish(True)
-        self.assertEqual(self.git("rev-parse", "v1.2.3-1"), self.git("rev-parse", "HEAD"))
-        self.check_notes()
-        self.assertFalse((self.root / "image-calls").exists())
+    def test_anonymous_pulls_must_match_index_and_both_reviewed_manifests(self):
+        tool = self.root / "skopeo"
+        tool.write_text("""#!/bin/bash
+set -eu
+if [[ $1 == inspect ]]; then
+  [[ $2 == --no-creds ]]
+  printf index
+  exit
+fi
+[[ "$*" == *"--src-no-creds docker://test:1.2.3-1"* ]]
+dir="${!#}"
+mkdir "${dir#dir:}"
+printf %s "$4" > "${dir#dir:}/manifest.json"
+""")
+        tool.chmod(0o755)
+        for arch in self.review["images"]:
+            self.review["images"][arch]["image"] = "sha256:" + hashlib.sha256(arch.encode()).hexdigest()
+        self.approve()
+        digest = "sha256:" + hashlib.sha256(b"index").hexdigest()
+        def pull(expected):
+            return subprocess.run(["bash", "scripts/check_public_image.sh", "test", "1.2.3-1", expected],
+                                  cwd=self.root, env=dict(self.env, TMPDIR=str(self.root)),
+                                  capture_output=True, timeout=10).returncode
+        self.assertEqual(pull(digest), 0)
+        self.assertNotEqual(pull("sha256:" + "0"*64), 0)
+        self.review["images"]["arm64"] = self.review["images"]["amd64"]
+        self.approve()
+        self.assertNotEqual(pull(digest), 0)
 
     def test_manual_promotion_targets_the_checked_index_by_digest(self):
         digest = "sha256:" + "a" * 64
@@ -190,9 +292,10 @@ esac''',
         self.git("checkout", "main")
         self.git("commit", "--allow-empty", "-m", "concurrent change")
         self.git("push", "origin", "main")
-        self.git("checkout", "--detach", "origin/orca-ci/1-1")
-        self.publish(False)
+        self.git("checkout", "--detach", "origin/" + self.env["GITHUB_REF_NAME"])
+        self.prepare(False)
+        self.execute("activate_release", False)
         refs = self.git("ls-remote", "--refs", "origin")
-        self.assertIn("orca-ci/1-1", refs)
+        self.assertIn(self.env["GITHUB_REF_NAME"], refs)
         self.assertNotIn("refs/tags/", refs)
         self.assertFalse((self.root / "image-calls").exists())

@@ -48,9 +48,12 @@ log messages, workflow strings and new changelog entries must be **English**.
    `workflow_call` with the bump commit SHA as `ref` (never rely on a
    `GITHUB_TOKEN` tag push to trigger a workflow). Pin external actions to
    full commit SHAs and record the corresponding version in a comment.
-8. **Local builds**: keep `image:` out of the app manifest. Only the manual
+8. **Prebuilt images**: keep `image: "ghcr.io/rboeters/homeassistant-orca"`
+   untagged. Never advance the catalog to a version without verified anonymous
+   downloads for both architectures. Only the manual
    `publish-image.yaml` workflow may request package write access, log in to
-   GHCR or promote `latest`. Publication requires explicit opt-in.
+   GHCR or promote `latest`. Publication requires explicit opt-in for each
+   candidate. Follow [RELEASING.md](RELEASING.md) for all new versions.
 
 ## Local checks
 
@@ -83,7 +86,7 @@ docker run --rm -i --entrypoint bash orca-ade-dev -s < scripts/smoke_agents.sh
 - **App-only release**: increase the revision in `config.yaml` (e.g.
   1.4.313-1 → 1.4.313-2) and update the app changelog. The README badges
   read the version fields from the manifest and archive pins on main.
-- **Orca version bump**: normally automated by `auto-update.yaml`; manually
+- **Orca version bump**: prepared for manual approval by `auto-update.yaml`; manually
   requires `scripts/update_upstream.py --apply` (updates `config.yaml`,
   Dockerfile ARG, `orca-checksums.json`, `VERSIONS.md` and changelog).
 

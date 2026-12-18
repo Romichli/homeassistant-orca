@@ -1,6 +1,7 @@
 name: Orca ADE (headless)
 version: "1.4.314-2"
 slug: orca_ade
+image: "ghcr.io/rboeters/homeassistant-orca"
 description: >-
   Independent community app for the headless Orca server. Pair a desktop or
   mobile client to manage Home Assistant with your selected coding agents.

@@ -22,8 +22,13 @@ files. AppArmor is disabled. Keep Protection mode on. Never expose TCP port **67
 
 ### Disk space and time
 
-Allow several minutes for the local build and first downloads. Keep several
-GiB free for the build, npm cache and temporary copies during upgrades.
+Supervisor downloads the versioned app image from GitHub Container Registry
+(`ghcr.io`). Update an existing installation on its own app page. If you already
+run the same version, you can wait for the next update. Keep the existing app
+and repository URL to preserve your data.
+
+Allow several minutes for the image, server and agent downloads. Keep several
+GiB free for the image, npm cache and temporary copies during upgrades.
 On one amd64 test host the unpacked server used about 183 MiB. Separate
 fresh installs of Pi with its extensions and Codex used about 404 MiB and
 583 MiB respectively, including their npm caches. These examples exclude
@@ -334,6 +339,7 @@ installs in `/data/orca/.pi-defaults-offered` so removed defaults stay removed.
 | Symptom | What to check |
 |---|---|
 | App missing from Local apps | Check that `config.yaml` sits directly inside the app folder, then check for updates. Look for an error under **Settings → System → Logs → Supervisor**. |
+| Image download fails | Check Supervisor logs, free space and outbound HTTPS access to GitHub Container Registry. Refresh the app catalog and retry. The public image requires no GitHub credentials. |
 | Server stops before it is ready | Check free space, outbound access to GitHub and whether another app uses port 6768. If verification fails, retry with the pinned release. Keep checksum verification enabled. |
 | Conflicting `extra_args` | Clear `extra_args`, save and restart. Use the built-in address and pairing switches. |
 | No usable host IPv4 address | Enter the host LAN or Tailscale IP in `pairing_address` and restart. Existing clients can still reconnect without a new link. |

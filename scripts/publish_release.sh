@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ "$BRANCH" =~ ^orca-ci/[0-9]+-[0-9]+$ ]] || exit 1
-[[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+-1$ ]] || exit 1
+umask 077
+export -n IDENTITY
+dist="$RUNNER_TEMP/approved/distribution"
+review="$dist/review.json"
+test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"
+VER="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+jq -e --arg sha "$GITHUB_SHA" --arg run "$REVIEW_RUN" --arg ver "$VER" '
+  .sealed == true and .version == $ver and .commit == $sha and .run == $run
+  and (.images | keys) == ["amd64","arm64"]' "$review"
+source_file="orca-sources-$VER.tar"
+archive="$RUNNER_TEMP/$source_file"
+printf '%s\n' "${IDENTITY:?Missing review identity}" | age -d -i - -o "$archive" "$dist/sources.tar.age"
+checksum="$(jq -er .sources_sha256 "$review")"
+test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$checksum"
 notes="$(mktemp)"
 trap 'rm -f "$notes"' EXIT
 docs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VER"
@@ -15,13 +27,25 @@ Back up before installing or updating. Agents have administrator access to Home 
 Keep port 6768 off the public internet.
 
 [Install]($docs/README.md#install) · [Permissions]($docs/README.md#security) · [User guide]($docs/orca_ade/DOCS.md)
+
+## Image and sources
+
+The [multi-platform package]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pkgs/container/homeassistant-orca)
+uses the app version as its tag. Home Assistant offers it after both public downloads pass.
+
+Download [$source_file]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VER/$source_file)
+for Debian sources, inventories, notices and build materials. Verify SHA-256 \`$checksum\` before extracting.
+
+<!-- Approved distribution $APPROVED -->
 EOF
-# A rerun may already have pushed the tag. Never move an existing tag.
 if git rev-parse --verify -q "refs/tags/v$VER" >/dev/null; then
-  test "$(git rev-parse "v$VER^{commit}")" = "$(git rev-parse HEAD)"
+  test "$(git rev-parse "v$VER^{commit}")" = "$GITHUB_SHA"
 else
-  git push --atomic origin HEAD:refs/heads/main "HEAD:refs/tags/v$VER" ":refs/heads/$BRANCH"
+  git push origin "HEAD:refs/tags/v$VER"
 fi
-if ! gh release view "v$VER" >/dev/null 2>&1; then
-  gh release create "v$VER" --verify-tag --title "Orca ADE $VER" --notes-file "$notes"
+# A retry can reuse only this exact approval. Never replace existing assets.
+if gh release view "v$VER" --json body,isPrerelease > "$RUNNER_TEMP/release.json"; then
+  jq -e --arg hash "$APPROVED" '.isPrerelease and (.body | contains("<!-- Approved distribution " + $hash + " -->"))' "$RUNNER_TEMP/release.json"
+else
+  gh release create "v$VER" "$archive" --verify-tag --prerelease --title "Orca ADE $VER" --notes-file "$notes"
 fi

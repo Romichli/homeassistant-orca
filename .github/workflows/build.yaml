@@ -193,3 +193,34 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  sources:
+    needs: [lint, build]
+    if: inputs.prepare_image
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    steps:
+      - name: Install source verification tools
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends age ca-certificates curl debian-archive-keyring git gpgv jq python3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: review-*
+      - name: Collect and verify the combined source archives
+        env:
+          EXPECTED_SHA: ${{ inputs.ref }}
+          RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
+        shell: bash
+        run: bash scripts/prepare_sources.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution
+          path: distribution/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

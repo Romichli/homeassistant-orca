@@ -49,6 +49,14 @@ class Update(unittest.TestCase):
         with patch.dict("os.environ", NEW_ORCA=candidate), patch("sys.argv", ["update", *args]):
             updater.main()
 
+    def test_reject_missing_duplicate_or_tagged_image(self):
+        manifest = updater.CONFIG.read_text()
+        image = 'image: "ghcr.io/rboeters/homeassistant-orca"'
+        for invalid in ("", image + "\n" + image, image[:-1] + ':latest"', 'image: "other"'):
+            updater.CONFIG.write_text(manifest.replace(image, invalid))
+            with self.subTest(invalid=invalid), self.assertRaises(SystemExit):
+                updater.pins()
+
     def test_check_is_read_only(self):
         before = [file.read_bytes() for file in self.files]
         output = StringIO()

@@ -14,11 +14,14 @@ permissions:
 
 jobs:
   check:
+    permissions:
+      contents: read
+      actions: read
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       new_orca: ${{ steps.v.outputs.latest }}
-      update: ${{ steps.v.outputs.update }}
+      update: ${{ steps.pending.outputs.prepare }}
       checksums: ${{ steps.v.outputs.checksums }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -27,6 +30,29 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/update_upstream.py >> "$GITHUB_OUTPUT"
+
+      - name: Skip a recent successful preparation for this version and base
+        id: pending
+        if: steps.v.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_ORCA: ${{ steps.v.outputs.latest }}
+          RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          test -n "$RECIPIENT" || { echo "Configure IMAGE_REVIEW_RECIPIENT first"; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            since="$(date -u -d '6 days ago' +%FT%TZ)"
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/auto-update.yaml/runs?head_sha=$GITHUB_SHA&status=success&created=%3E%3D$since&per_page=100" \
+              --jq '.workflow_runs[].id' > "$RUNNER_TEMP/successes"
+            git ls-remote --heads origin "orca-ci/$NEW_ORCA-1/*" |
+              awk -F/ '{split($NF, id, "-"); print id[1]}' > "$RUNNER_TEMP/candidates"
+            if grep -Fxf "$RUNNER_TEMP/successes" "$RUNNER_TEMP/candidates"; then
+              echo "A tested candidate is awaiting manual approval." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "prepare=true" >> "$GITHUB_OUTPUT"
 
   smoke:
     needs: check
@@ -75,7 +101,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add orca_ade/config.yaml orca_ade/Dockerfile orca_ade/orca-checksums.json VERSIONS.md orca_ade/CHANGELOG.md
           git commit -m "chore: release ${NEW_ORCA}-1 (Orca ${NEW_ORCA})"
-          BRANCH="orca-ci/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          BRANCH="orca-ci/${NEW_ORCA}-1/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git push origin "HEAD:refs/heads/$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -88,32 +114,26 @@ jobs:
     uses: ./.github/workflows/build.yaml
     with:
       ref: ${{ needs.bump.outputs.release_ref }}
+      prepare_image: true
 
-  publish:
-    needs: [check, bump, release]
+  review:
+    needs: [bump, release]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ needs.bump.outputs.release_ref }}
-          fetch-depth: 0
-      - name: Publish the tested commit, tag and release notes
+      - name: Record the candidate awaiting manual approval
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EXPECTED_SHA: ${{ needs.bump.outputs.release_ref }}
-          VER: ${{ needs.check.outputs.new_orca }}-1
           BRANCH: ${{ needs.bump.outputs.branch }}
+          SHA: ${{ needs.bump.outputs.release_ref }}
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          python3 scripts/update_upstream.py --verify | grep -Fx "version=$VER"
-          bash scripts/publish_release.sh
+          {
+            echo "Review the sealed artifacts in run $GITHUB_RUN_ID within seven days."
+            echo "Branch $BRANCH at $SHA"
+            echo "Follow RELEASING.md to approve publication. The app catalog is unchanged."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     name: Report update failure
-    needs: [check, smoke, bump, release, publish]
+    needs: [check, smoke, bump, release, review]
     if: failure()
     runs-on: ubuntu-latest
     permissions:
@@ -130,7 +150,7 @@ jobs:
           set -euo pipefail
           FAILED="$(jq -r 'to_entries | map(select(.value.result=="failure").key) | join(", ")' <<< "$RESULTS")"
           TITLE="Orca auto-update failed (${NEW:-upstream check})"
-          BODY="Failed jobs: $FAILED. Check the commit, tag and release before retrying failed jobs. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          BODY="Failed jobs: $FAILED. Check the candidate and retry failed jobs. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           ISSUE="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title |
             jq -r --arg title "$TITLE" 'map(select(.title == $title))[0].number // empty')"
           if [ -n "$ISSUE" ]; then

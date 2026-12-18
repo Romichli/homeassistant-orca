@@ -24,87 +24,48 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
   URLs determine app IDs, so switching URLs can produce a separate app
   with its own data. Keep credentials out of repository URLs.
 
-## First GitHub release
+## Release order
 
-The first GitHub release follows the [automated upstream release process](#automated-upstream-releases)
-for the first stable Orca version after 1.4.313. Leave the existing 1.4.313
-app revisions untagged. They remain in the changelog for users who installed
-the app directly from the repository.
+Home Assistant reads `orca_ade/config.yaml` on `main` and pulls the app version
+from [GHCR](https://github.com/rboeters/homeassistant-orca/pkgs/container/homeassistant-orca).
+Keep the [multi-platform image name](https://developers.home-assistant.io/docs/apps/publishing/)
+free of tags and architecture placeholders. Never merge a new app version
+into `main` before its versioned image is available for both platforms.
+The GitHub release tag identifies the tested source commit.
 
 ## App-only revisions
 
-1. Check the version and working tree on the exact commit you intend to
-   release. For new app changes, increment the revision and update the changelog. The live
-   badges read the version fields in `config.yaml` and `orca-checksums.json`
-   on `main`. Badge images can be cached.
-
-   ```bash
-   git status --short --branch
-   git rev-parse HEAD
-   python3 scripts/update_upstream.py --verify
-   ```
-
-2. Check that the commit is on the default branch and **Validate** succeeded
-   for that exact SHA. Require lint, regression tests and both architecture
-   builds, including startup with and without pairing. Check that the tag
-   and release do not already exist. Never move an existing release tag.
-3. Verify anonymous access to the repository. On the test instance use
-   both README buttons in order.
-   Confirm that Supervisor builds locally, the app starts, the terminal
-   works and the intended client can pair. Turn off startup pairing, restart
-   the app and verify the paired client reconnects. Keep logs private.
-4. With release approval, create a GitHub Release from the tested commit.
-   Use the tag `v<app-version>` and the title `Orca ADE <app-version>`.
-   Use the matching [changelog](orca_ade/CHANGELOG.md) section.
-   Verify the tag points to the exact SHA and check the release page after publishing.
+Create a `release-candidate/<version>` branch from current `main`. Increment
+the app revision and update the [changelog](orca_ade/CHANGELOG.md). Check
+`python3 scripts/update_upstream.py --verify` and push the branch. Run
+**Prepare or publish reviewed app images** on that branch with **publish**
+unchecked. Continue with [distribution review](#image-distribution-review).
+Keep the branch unchanged throughout testing and approval.
 
 ## Automated upstream releases
 
-The [updater](.github/workflows/auto-update.yaml) checks for updates daily
-at 05:17 UTC. Running it manually on `main` uses the same publication
-process. Only a newer stable Orca version triggers a release, resetting
-the app revision to `-1`. Its publication job pushes a
-tested commit to main, creates a tag and deletes the temporary branch in
-one atomic push. Review branch or tag rules for compatibility with that
-push. A rule requiring pull requests on main would require a change to this
-workflow. The GitHub release notes include the matching changelog entry,
-a brief description and links to the installation instructions, permissions
-and user guide at the published tag.
+The [updater](.github/workflows/auto-update.yaml) checks for newer stable
+Orca releases at 05:17 UTC. It verifies upstream checksums, runs smoke tests
+on both native architectures, then checks the pins again and stages revision
+`-1` on `orca-ci/<version>/<run>-<attempt>`. The shared build tests the staged
+commit and collects the sealed images and corresponding sources. The run
+summary lists the candidate branch, commit and review hash. The daily job
+skips a successful preparation for the same version and base for six days.
+A manual run on `main` can prepare a fresh candidate sooner.
 
-## Checks and retries
-
-- `validate.yaml` runs offline regression tests, linters, manifest checks,
-  image builds and entrypoint smoke tests on native amd64 and arm64 runners.
-  The updater uses the same runners for its candidate smoke tests. Tests wait for
-  server readiness and TCP connectivity with startup pairing both enabled
-  and disabled. They verify the pairing output without printing it and
-  reject the fallback to in-process terminals, which lose sessions on a server
-  restart. Both architectures test rejection of unreviewed npm install scripts
-  offline. The amd64 job installs all five supported agents and checks their versions.
-- `auto-update.yaml` checks for a newer stable Orca version daily on main.
-  The updater compares the GitHub asset digests with Orca's checksum list,
-  tests both architectures and checks the digests again before preparing the
-  release commit. The shared `build.yaml` workflow runs the full validation
-  suite on that exact commit, including lint, regression tests and both builds.
-- After both builds pass, the updater pushes main and the tag together,
-  removes the temporary branch and creates a GitHub Release from the changelog.
-  Failures open or update an issue. A failed build can leave a temporary branch.
-  A failure after the atomic push can leave main and the tag published. Retry
-  **failed jobs** in the same run to finish that release.
-- Only the manual `publish-image.yaml` workflow can publish to GitHub Container
-  Registry (GHCR). It defaults to [preparation and inspection](#prepare-and-inspect).
-  Publishing an image does not change how Supervisor installs this app.
+**Publication always needs a separate manual approval.** Scheduled jobs
+cannot log in to GHCR or publish the app. A successful preparation leaves
+the app catalog, production images, release tags and GitHub Releases alone.
 
 ## Image distribution review
 
-The app still builds locally. Keep `image:` out of the manifest while preparing
-images. A release approval for the repository does not authorize distribution
-of the binaries. The [manual image workflow](.github/workflows/publish-image.yaml)
-has separate preparation and promotion modes.
+The [manual workflow](.github/workflows/publish-image.yaml) handles both
+app-only preparation and approval of either type of candidate. Check the
+commit, changelog, source coverage and both image digests before approval.
 
 ### Prepare and inspect
 
-1. Run **Prepare or publish reviewed app images** with **publish** unchecked.
+1. Use the successful upstream preparation or the manual app-only run.
    For a rehearsal, leave the other fields blank. This runs the shared tests
    on both native runners. Each runner exports one OCI archive including an
    SPDX SBOM, imports it for the tests and verifies the Docker configuration
@@ -122,7 +83,7 @@ has separate preparation and promotion modes.
    **Treat workflow artifacts and summaries as public.** Without a recipient
    the workflow saves only review metadata. The raw images and source tar
    expire with the disposable runners. An unsealed rehearsal cannot be promoted.
-4. To retain a candidate, generate a dedicated [age](https://github.com/FiloSottile/age)
+4. Before preparing the first candidate, generate a dedicated [age](https://github.com/FiloSottile/age)
    key pair offline. Keep the identity private. Set the repository Actions
    variable `IMAGE_REVIEW_RECIPIENT` to the public `age1…` recipient before
    preparation. The workflow retains encrypted archives for seven days.
@@ -138,20 +99,42 @@ applicable licenses and keep them available for the relevant period.
 
 ### After explicit approval
 
-- Use the exact preparation commit for the release tag. Preserve the approved
-  preparation run ID and the SHA-256 of `distribution/review.json` independently.
-  Check the per-platform file hashes in that document. Decrypt the source
-  archive offline with `age -d -i /private/key -o sources.tar distribution/sources.tar.age`.
-  Verify its `sources_sha256` before use.
-- Make the verified archive available as `orca-sources-<version>.tar` on
-  GitHub Release `v<version>`. Include download instructions, checksums and
-  any other required build materials alongside the binaries. Workflow artifacts
-  are temporary and do not provide durable source access.
-- For manual promotion, configure the dedicated identity as the Actions
-  secret `IMAGE_REVIEW_IDENTITY` only for the trusted workflow. Run at the
-  approved release tag with **publish** selected and enter the run ID and
-  approved review hash. The job checks the run, tag, public source hash,
-  decrypted archives and OCI digests before GHCR login. It copies the
-  reviewed archives and promotes the verified multi-platform index by digest.
-  Confirm the published digests and anonymous access on both architectures.
-  Expired or changed candidates require a new preparation and review.
+1. Save the successful preparation run ID and independently confirm the SHA-256
+   of `distribution/review.json`. Check the sealed archive hashes and confirm
+   the commit still matches the candidate branch. The candidate must include
+   current `main` and have a newer version. Keep `main` unchanged during promotion.
+2. Provide the dedicated identity temporarily as the Actions secret
+   `IMAGE_REVIEW_IDENTITY` for the trusted workflow. Run **Prepare or publish
+   reviewed app images** on the exact **candidate branch**. Select **publish**
+   and enter the run ID and review hash. Never enter private keys in the form.
+   Remove the secret after the run, including on failure.
+3. The workflow verifies the run and review hash, decrypts and checks the
+   source archive, tags the commit and publishes a GitHub prerelease with
+   the matching archive and download instructions. Preserve those assets.
+   Temporary workflow artifacts cannot provide durable source access.
+4. The registry job checks the anonymous source download and both approved
+   OCI archives before login. It copies them without rebuilding, verifies
+   the index and pulls both images anonymously. Only then can it promote
+   `latest` for the highest release tag. The final job fast-forwards `main`,
+   removes the matching automatic candidate branch and marks the release stable.
+5. Check the tag, release page and public downloads. On a separate test host,
+   follow both README buttons, verify the image download, start the app and
+   check the terminal and pairing. Disable startup pairing and confirm that
+   the paired client reconnects after restart. Keep logs private.
+
+## Checks and retries
+
+Both architectures run linted builds, startup with and without pairing and
+npm script policy checks. The amd64 runner also installs all five agent CLIs.
+Failures open or update an issue. Review the failing job before retrying.
+
+- If preparation fails, check the candidate branch, upstream files and signed
+  source indexes. A changed or expired candidate needs a new review.
+- A failed promotion can leave a tag, a prerelease with sources or image tags.
+  Check them before retrying **failed jobs** in the same run with the original
+  approval. Restore the temporary secret only when a decryption step needs it.
+  Never move an existing tag, replace a published archive or approve a different
+  image for the same version. Use a new revision if the release inputs change.
+- If the final release edit fails after the catalog update, check the commit,
+  tag and public pulls before retrying activation. A divergent `main` blocks
+  the fast-forward. Never force-push to resolve a conflict.

@@ -74,7 +74,7 @@ class Documentation(unittest.TestCase):
         url = repository["url"]
         self.assertEqual(url, "https://github.com/rboeters/homeassistant-orca")
         self.assertEqual(CONFIG["url"], url)
-        self.assertNotIn("image", CONFIG)
+        self.assertEqual(CONFIG["image"], "ghcr.io/rboeters/homeassistant-orca")
         # Supervisor derives the repository ID from the exact lowercased URL.
         prefix = hashlib.sha1(url.lower().encode(), usedforsecurity=False).hexdigest()[:8]
         expected = [
