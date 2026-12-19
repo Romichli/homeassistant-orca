@@ -97,6 +97,36 @@ alone cannot establish permission to redistribute. Check any upstream notice
 changes. Confirm that recipients can obtain the required sources under the
 applicable licenses and keep them available for the relevant period.
 
+### Reviewing Corepack and Yarn changes
+
+Validation and upstream smoke tests run the following check on both native
+platforms before starting Orca. For a local image, run
+
+```bash
+docker run --rm -i --network none --entrypoint python3 orca-ade-dev \
+  -I - --bundles-only < scripts/image_inventory.py
+```
+
+Image preparation runs the same check on the imported OCI candidate.
+Each platform's `inventory.json` records the versions, relative file names
+and SHA-256 values under `bundles`. The `notices` section includes the
+installed [JavaScript notices](orca_ade/licenses/javascript-notices.txt)
+and the shared Apache license.
+
+If a check fails, compare both installed distributions with the corresponding
+upstream releases. Inspect changes even when the version label is unchanged.
+Reconcile the bundled modules with upstream source and license files. Include
+the separate Yarn cache helper and any new files or shims. Update the notices
+and [license index](orca_ade/licenses/README.md) as needed.
+
+After review, update `REVIEWED_BUNDLES` and `REVIEWED_NOTICES` in
+[`scripts/image_inventory.py`](scripts/image_inventory.py) for the reviewed
+inputs. Each distribution digest covers the sorted JSON mapping produced by
+`json.dumps(bundle_files(directory), sort_keys=True).encode()`. Each notice
+digest covers the file bytes. Rebuild both platforms and inspect the new
+evidence before approval. A matching digest confirms the reviewed inputs
+are unchanged. It cannot establish license compliance on its own.
+
 ### After explicit approval
 
 1. Save the successful preparation run ID and independently confirm the SHA-256

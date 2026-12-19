@@ -75,6 +75,8 @@ jobs:
           jq -e . <<< "$CHECKSUMS" > orca_ade/orca-checksums.json
           docker buildx build --load --platform "$PLATFORM" \
             --build-arg ORCA_VERSION="$ORCA_NEW" -t orca-ade-smoke:test ./orca_ade
+          docker run --rm -i --network none --platform "$PLATFORM" --entrypoint python3 \
+            orca-ade-smoke:test -I - --bundles-only < scripts/image_inventory.py
           docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-smoke:test /opt/orca-ha/scripts/smoke_serve.sh
 
   bump:

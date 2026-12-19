@@ -21,6 +21,10 @@ class ReleaseWorkflows(unittest.TestCase):
                 self.assertCountEqual(spec["strategy"]["matrix"]["arch"], ["amd64", "arm64"])
                 self.assertIn("matrix.arch == 'arm64' && 'ubuntu-24.04-arm'", spec["runs-on"])
                 self.assertNotIn("setup-qemu-action", str(spec["steps"]))
+                commands = "\n".join(step.get("run", "") for step in spec["steps"])
+                gate = commands.index("--bundles-only < scripts/image_inventory.py")
+                self.assertLess(gate, commands.index("smoke_serve.sh"))
+                self.assertIn("--network none", commands[:gate])
 
     def test_external_actions_are_pinned_to_full_commits(self):
         for path in WORKFLOWS.glob("*.yaml"):
