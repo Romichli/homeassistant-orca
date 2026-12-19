@@ -75,6 +75,8 @@ jobs:
           jq -e . <<< "$CHECKSUMS" > orca_ade/orca-checksums.json
           docker buildx build --load --platform "$PLATFORM" \
             --build-arg ORCA_VERSION="$ORCA_NEW" -t orca-ade-smoke:test ./orca_ade
+          docker run --rm -i --network none --platform "$PLATFORM" --entrypoint python3 \
+            orca-ade-smoke:test -I - --bundles-only < scripts/image_inventory.py
           docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-smoke:test /opt/orca-ha/scripts/smoke_serve.sh
 
   bump:
@@ -128,7 +130,7 @@ jobs:
           {
             echo "Review the sealed artifacts in run $GITHUB_RUN_ID within seven days."
             echo "Branch $BRANCH at $SHA"
-            echo "Follow RELEASING.md to approve publication. The app catalog is unchanged."
+            echo "Review the production deployment in Approve and publish app images."
           } >> "$GITHUB_STEP_SUMMARY"
 
   notify:

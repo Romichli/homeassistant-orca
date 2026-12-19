@@ -61,6 +61,67 @@ class Sources(unittest.TestCase):
                 sources.collect([record], Path(tmp))
 
 
+class BundledJavaScript(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.paths = [root / "corepack", root / "yarn"]
+        pins = {}
+        for path in self.paths:
+            path.mkdir()
+            files = {"package.json": json.dumps(dict(name=path.name, version="1.0.0")),
+                     "lib/cli.js": "reviewed code", "LICENSE": "reviewed license"}
+            for name, text in files.items():
+                (path / name).parent.mkdir(exist_ok=True)
+                (path / name).write_text(text)
+            hashes = {name: digest(text.encode()) for name, text in files.items()}
+            pins[path.name] = ("1.0.0", digest(json.dumps(hashes, sort_keys=True).encode()))
+        self.enterContext(patch.object(image_inventory, "REVIEWED_BUNDLES", pins))
+        self.enterContext(patch.object(image_inventory, "DOC", ROOT / "orca_ade/licenses"))
+
+    def test_records_the_verified_files_for_each_platform_inventory(self):
+        evidence = image_inventory.verify_bundles(*self.paths)
+        for name in ("corepack", "yarn"):
+            self.assertEqual(evidence[name]["files"]["lib/cli.js"], digest(b"reviewed code"))
+
+    def test_same_version_drift_and_new_files_require_review(self):
+        for path in self.paths:
+            for name in ("lib/cli.js", "lib/extra.js", "LICENSE", "package.json"):
+                with self.subTest(tool=path.name, file=name):
+                    target = path / name
+                    original = target.read_bytes() if target.exists() else None
+                    target.write_text('{"name":"changed","version":"2.0.0"}')
+                    with self.assertRaisesRegex(ValueError, "Unreviewed"):
+                        image_inventory.verify_bundles(*self.paths)
+                    if original is None:
+                        target.unlink()
+                    else:
+                        target.write_bytes(original)
+
+    def test_missing_or_redirected_bundle_file_fails(self):
+        target = self.paths[1] / "lib/cli.js"
+        target.unlink()
+        with self.assertRaisesRegex(ValueError, "Unreviewed yarn"):
+            image_inventory.verify_bundles(*self.paths)
+        target.symlink_to(self.paths[0] / "lib/cli.js")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            image_inventory.verify_bundles(*self.paths)
+
+    def test_reviewed_notices_must_match_the_build_context(self):
+        source = ROOT / "orca_ade/licenses"
+        image_inventory.verify_notices(source)
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in image_inventory.REVIEWED_NOTICES:
+                target = Path(tmp) / name
+                with self.assertRaises(ValueError):
+                    image_inventory.verify_notices(Path(tmp))
+                target.write_text("changed")
+                with self.assertRaisesRegex(ValueError, "license notice"):
+                    image_inventory.verify_notices(Path(tmp))
+                target.write_bytes((source / name).read_bytes())
+
+
 class Inventory(unittest.TestCase):
     def test_sbom_must_cover_the_debian_and_js_inventories(self):
         packages = {"debian": ["example:arm64\t2\texample\t2"], "node": "v24.0.0",

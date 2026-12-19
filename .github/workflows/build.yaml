@@ -136,6 +136,13 @@ jobs:
         if: ${{ !inputs.prepare_image }}
         run: docker buildx build ./orca_ade --platform "$PLATFORM" --load -t orca-ade-validate:local
 
+      # Preparation performs the same check in the full inventory of the OCI export.
+      - name: Verify reviewed Corepack and Yarn distributions
+        if: ${{ !inputs.prepare_image }}
+        run: |
+          docker run --rm -i --network none --platform "$PLATFORM" --entrypoint python3 \
+            orca-ade-validate:local -I - --bundles-only < scripts/image_inventory.py
+
       - name: Import the exact OCI candidate and inspect its contents
         if: inputs.prepare_image
         run: |

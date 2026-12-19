@@ -27,7 +27,7 @@ docker buildx build ./orca_ade --platform "$PLATFORM" --sbom=true \
 skopeo copy "oci-archive:$archive" docker-daemon:orca-ade-validate:local
 id="$(docker image inspect --format '{{.Id}}' orca-ade-validate:local)"
 docker image save -o "$RUNNER_TEMP/loaded.tar" orca-ade-validate:local
-docker run --rm -i --network none --entrypoint python3 "$id" - \
+docker run --rm -i --network none --entrypoint python3 "$id" -I - \
   < scripts/image_inventory.py > "$report/inventory.json"
 python3 -m scripts.review_oci "$archive" "$report" "$arch" "$id" "$RUNNER_TEMP/loaded.tar" "$commit"
 digest="$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)"

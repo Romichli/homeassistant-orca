@@ -21,6 +21,10 @@ class ReleaseWorkflows(unittest.TestCase):
                 self.assertCountEqual(spec["strategy"]["matrix"]["arch"], ["amd64", "arm64"])
                 self.assertIn("matrix.arch == 'arm64' && 'ubuntu-24.04-arm'", spec["runs-on"])
                 self.assertNotIn("setup-qemu-action", str(spec["steps"]))
+                commands = "\n".join(step.get("run", "") for step in spec["steps"])
+                gate = commands.index("--bundles-only < scripts/image_inventory.py")
+                self.assertLess(gate, commands.index("smoke_serve.sh"))
+                self.assertIn("--network none", commands[:gate])
 
     def test_external_actions_are_pinned_to_full_commits(self):
         for path in WORKFLOWS.glob("*.yaml"):
@@ -88,34 +92,35 @@ class ReleaseWorkflows(unittest.TestCase):
         workflow = yaml.safe_load((WORKFLOWS / "publish-image.yaml").read_text())
         # PyYAML resolves an unquoted YAML 1.1 'on' key to True.
         triggers = workflow.get("on", workflow.get(True))
-        self.assertEqual(list(triggers), ["workflow_dispatch"])
-        publish = triggers["workflow_dispatch"]["inputs"]["publish"]
-        self.assertEqual(publish["type"], "boolean")
-        self.assertIs(publish["default"], False)
+        self.assertEqual(list(triggers), ["workflow_run"])
+        self.assertEqual(triggers["workflow_run"]["types"], ["completed"])
+        self.assertCountEqual(triggers["workflow_run"]["workflows"],
+                              ["Auto-update upstream", "Prepare app images"])
         self.assertEqual(workflow["permissions"], {"contents": "read"})
+        preparation = yaml.safe_load((WORKFLOWS / "prepare-image.yaml").read_text())
+        self.assertEqual(preparation["permissions"], {"contents": "read"})
+        self.assertTrue(preparation["jobs"]["verify"]["with"]["prepare_image"])
         jobs = workflow["jobs"]
-        self.assertEqual(jobs["verify"]["uses"], "./.github/workflows/build.yaml")
-        self.assertTrue(jobs["verify"]["with"]["prepare_image"])
-        self.assertEqual(jobs["stage"]["if"], "inputs.publish == true")
-        self.assertIn("refs/heads/orca-ci/", str(jobs["stage"]["steps"]))
-        self.assertIn("refs/heads/release-candidate/", str(jobs["stage"]["steps"]))
-        self.assertEqual(jobs["activate"]["needs"], "promote")
-        self.assertEqual(jobs["notify"]["if"], "failure()")
+        self.assertIn("head_repository.full_name == github.repository", jobs["review"]["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", jobs["review"]["if"])
+        self.assertEqual(jobs["review"]["permissions"], {"contents": "read", "actions": "read"})
+        self.assertIn("failure()", jobs["notify"]["if"])
         self.assertCountEqual(jobs["notify"]["needs"], set(jobs) - {"notify"})
         self.assertEqual([name for name, spec in jobs.items()
-                          if spec.get("permissions", {}).get("packages") == "write"], ["promote"])
-        promotion = jobs["promote"]
-        self.assertEqual(promotion["needs"], "stage")
-        self.assertEqual(promotion["permissions"]["contents"], "read")
-        steps = str(promotion["steps"])
-        self.assertLess(steps.index("verify_distribution.sh"), steps.index("docker/login-action"))
-        self.assertNotIn("build-push-action", steps)
+                          if spec.get("permissions", {}).get("packages") == "write"], ["publish"])
+        job = jobs["publish"]
+        self.assertEqual(job["needs"], "review")
+        self.assertEqual(job["environment"]["name"], "production")
+        self.assertEqual(job["if"], "needs.review.outputs.approved != ''")
+        self.assertEqual(str(workflow).count("secrets.IMAGE_REVIEW_IDENTITY"), 1)
+        self.assertIn("secrets.IMAGE_REVIEW_IDENTITY", str(job))
+        self.assertEqual(job["env"]["APPROVED"], "${{ needs.review.outputs.approved }}")
+        steps = str(job["steps"])
         self.assertNotIn("docker buildx build", steps)
-        self.assertIn("skopeo copy --all --preserve-digests", steps)
-        self.assertIn("inputs.review_sha256", steps)
-        self.assertIn("inputs.review_run", steps)
-        self.assertLess(steps.index("check_public_image.sh"), steps.index("promote_latest.sh"))
-        self.assertIn("activate_release.sh", str(jobs["activate"]["steps"]))
+        order = ["review_candidate.sh", "publish_release.sh", "git fetch origin --tags",
+                 "verify_distribution.sh", "docker/login-action", "skopeo copy --all --preserve-digests",
+                 "check_public_image.sh", "promote_latest.sh", "activate_release.sh"]
+        self.assertEqual(sorted(order, key=steps.index), order)
 
 
 class Publish(unittest.TestCase):
@@ -212,8 +217,22 @@ esac''',
         self.git("push", "origin", "HEAD:refs/heads/" + branch)
         self.prepare(False)
         self.run_meta.update(head_sha=self.env["GITHUB_SHA"], event="workflow_dispatch",
-                             path=".github/workflows/publish-image.yaml", head_branch=branch)
+                             path=".github/workflows/prepare-image.yaml", head_branch=branch)
         self.prepare()
+
+    def test_production_uses_main_scripts_but_releases_the_candidate(self):
+        candidate = self.env["GITHUB_SHA"]
+        self.git("checkout", "--detach", "origin/main")
+        self.env.update(CANDIDATE_SHA=candidate, CANDIDATE_BRANCH=self.env["GITHUB_REF_NAME"],
+                        GITHUB_SHA=self.git("rev-parse", "HEAD"), GITHUB_REF_NAME="main")
+        self.prepare()
+        (self.root / "allow-release").touch()
+        self.publish()
+        self.git("fetch", "origin", "--tags")
+        self.assertEqual(self.git("rev-parse", "v1.2.3-1"), candidate)
+        self.execute("activate_release", True)
+        self.assertEqual(self.git("rev-parse", "origin/main"), candidate)
+        self.assertNotIn("orca-ci/", self.git("ls-remote", "--refs", "origin"))
 
     def test_corrupt_or_unapproved_sources_cannot_create_a_tag(self):
         self.env["APPROVED"] = "0"*64

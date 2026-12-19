@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+candidate="${CANDIDATE_SHA:-$GITHUB_SHA}"
 
 umask 077
 export -n IDENTITY
@@ -7,7 +8,7 @@ dist="$RUNNER_TEMP/approved/distribution"
 review="$dist/review.json"
 test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"
 VER="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
-jq -e --arg sha "$GITHUB_SHA" --arg run "$REVIEW_RUN" --arg ver "$VER" '
+jq -e --arg sha "$candidate" --arg run "$REVIEW_RUN" --arg ver "$VER" '
   .sealed == true and .version == $ver and .commit == $sha and .run == $run
   and (.images | keys) == ["amd64","arm64"]' "$review"
 source_file="orca-sources-$VER.tar"
@@ -39,9 +40,9 @@ for Debian sources, inventories, notices and build materials. Verify SHA-256 \`$
 <!-- Approved distribution $APPROVED -->
 EOF
 if git rev-parse --verify -q "refs/tags/v$VER" >/dev/null; then
-  test "$(git rev-parse "v$VER^{commit}")" = "$GITHUB_SHA"
+  test "$(git rev-parse "v$VER^{commit}")" = "$candidate"
 else
-  git push origin "HEAD:refs/tags/v$VER"
+  git push origin "$candidate:refs/tags/v$VER"
 fi
 # A retry can reuse only this exact approval. Never replace existing assets.
 if gh release view "v$VER" --json body,isPrerelease > "$RUNNER_TEMP/release.json"; then
