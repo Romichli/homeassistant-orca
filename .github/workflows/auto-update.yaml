@@ -3,6 +3,7 @@ name: Auto-update upstream
 on:
   schedule:
     - cron: "17 5 * * *"
+    - cron: "39 6 19 12 *"  # Temporary scheduling check
   workflow_dispatch:
 
 concurrency:
