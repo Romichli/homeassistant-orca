@@ -1,98 +1,89 @@
-name: Prepare or publish reviewed app images
+name: Approve and publish app images
+run-name: Review preparation ${{ github.event.workflow_run.id }} from ${{ github.event.workflow_run.head_branch }}
 
 on:
-  workflow_dispatch:
-    inputs:
-      publish:
-        description: Promote sealed candidates only after approving distribution
-        type: boolean
-        default: false
-      review_run:
-        description: Successful preparation run ID (publish only)
-        type: string
-      review_sha256:
-        description: Approved SHA-256 of review.json (publish only)
-        type: string
-
-concurrency:
-  group: publish-image
-  cancel-in-progress: false
+  workflow_run:
+    workflows: [Auto-update upstream, Prepare app images]
+    types: [completed]
+    branches: [main, 'release-candidate/*']
 
 permissions:
   contents: read
 
+env:
+  REVIEW_RUN: ${{ github.event.workflow_run.id }}
+
 jobs:
-  verify:
-    if: ${{ !inputs.publish }}
-    uses: ./.github/workflows/build.yaml
-    with:
-      ref: ${{ github.sha }}
-      prepare_image: true
-
-  stage:
-    if: inputs.publish == true
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-      - name: Check the approved preparation run and branch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REVIEW_RUN: ${{ inputs.review_run }}
-          APPROVED: ${{ inputs.review_sha256 }}
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/orca-ci/* || "$GITHUB_REF" == refs/heads/release-candidate/* ]]
-          [[ "$REVIEW_RUN" =~ ^[1-9][0-9]*$ && "$APPROVED" =~ ^[a-f0-9]{64}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN" > "$RUNNER_TEMP/run.json"
-          bash scripts/check_preparation.sh
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq age
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: distribution
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ inputs.review_run }}
-          path: ${{ runner.temp }}/approved/distribution
-      - name: Publish verified sources as a prerelease before distributing binaries
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REVIEW_RUN: ${{ inputs.review_run }}
-          APPROVED: ${{ inputs.review_sha256 }}
-          IDENTITY: ${{ secrets.IMAGE_REVIEW_IDENTITY }}
-        run: bash scripts/publish_release.sh
-
-  promote:
-    needs: stage
+  review:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.ref == 'refs/heads/main' &&
+      (github.event.workflow_run.event == 'schedule' ||
+       github.event.workflow_run.event == 'workflow_dispatch' ||
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
-      packages: write
+    outputs:
+      approved: ${{ steps.review.outputs.digest }}
+      candidate: ${{ steps.review.outputs.candidate }}
+      version: ${{ steps.review.outputs.version }}
+      artifacts: ${{ steps.review.outputs.artifacts }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Validate preparation and record the exact files for approval
+        id: review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/review_candidate.sh
+
+  publish:
+    name: Publish ${{ needs.review.outputs.version }} from run ${{ github.event.workflow_run.id }}
+    needs: review
+    if: needs.review.outputs.approved != ''
+    environment:
+      name: production
+      url: ${{ github.event.workflow_run.html_url }}
+    concurrency:
+      group: publish-image
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    env:
+      APPROVED: ${{ needs.review.outputs.approved }}
+      EXPECTED_CANDIDATE: ${{ needs.review.outputs.candidate }}
+      EXPECTED_ARTIFACTS: ${{ needs.review.outputs.artifacts }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Recheck main, candidate and artifacts after approval
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/review_candidate.sh
       - name: Install archive verification tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq age skopeo
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ inputs.review_run }}
-          path: ${{ runner.temp }}/approved
-      - name: Verify the public sources and both reviewed archives before login
+      - name: Publish verified sources and verify both sealed images before login
         env:
-          REVIEW_RUN: ${{ inputs.review_run }}
-          APPROVED: ${{ inputs.review_sha256 }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IDENTITY: ${{ secrets.IMAGE_REVIEW_IDENTITY }}
-        run: bash scripts/verify_distribution.sh
+        run: |
+          set -euo pipefail
+          bash scripts/publish_release.sh
+          git fetch origin --tags
+          bash scripts/verify_distribution.sh
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
@@ -122,24 +113,18 @@ jobs:
           bash scripts/check_public_image.sh "$image" "$version" "sha256:$digest"
           bash scripts/promote_latest.sh "$version" "sha256:$digest"
 
-  activate:
-    needs: promote
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
       - name: Advance the catalog and mark the verified release stable
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/activate_release.sh
 
   notify:
-    needs: [verify, stage, promote, activate]
-    if: failure()
+    needs: [review, publish]
+    if: >-
+      always() && (failure() ||
+      (github.event.workflow_run.name == 'Prepare app images' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'failure'))
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -151,9 +136,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          title="Orca image workflow failed ($GITHUB_SHA)"
+          title="Orca image workflow failed (run $REVIEW_RUN)"
           body="Inspect the source release, image tags and main before retrying. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          issue="$(gh issue list --state open --search "$GITHUB_SHA in:title" --json number,title |
+          issue="$(gh issue list --state open --search "$REVIEW_RUN in:title" --json number,title |
             jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty')"
           if [[ -n "$issue" ]]; then
             gh issue comment "$issue" --body "$body"

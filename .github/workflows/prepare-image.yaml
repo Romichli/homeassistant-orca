@@ -1,0 +1,21 @@
+name: Prepare app images
+
+on:
+  push:
+    branches: ['release-candidate/*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: startsWith(github.ref, 'refs/heads/release-candidate/')
+    uses: ./.github/workflows/build.yaml
+    with:
+      ref: ${{ github.sha }}
+      prepare_image: true

@@ -22,7 +22,7 @@ log messages, workflow strings and new changelog entries must be **English**.
 | `scripts/smoke_npm_policy.sh` | Verifies that npm blocks unreviewed dependency scripts offline |
 | `orca_ade/translations/*.yaml` | 21 UI locales; every file must have the same keys as `config.yaml` `schema` |
 | `scripts/update_upstream.py` | Daily Orca/npm version check and `--apply` bump helper |
-| `.github/workflows/` | `validate.yaml` and `auto-update.yaml` share read-only `build.yaml`. GHCR publishing is manual via `publish-image.yaml` |
+| `.github/workflows/` | `validate.yaml` and `auto-update.yaml` share read-only `build.yaml`. GHCR publishing requires production approval via `publish-image.yaml` |
 | `VERSIONS.md` | Pinned Orca version + latest agent CLI versions (generated) |
 
 ## Invariants (enforced by CI — do not break)
@@ -50,7 +50,7 @@ log messages, workflow strings and new changelog entries must be **English**.
    full commit SHAs and record the corresponding version in a comment.
 8. **Prebuilt images**: keep `image: "ghcr.io/rboeters/homeassistant-orca"`
    untagged. Never advance the catalog to a version without verified anonymous
-   downloads for both architectures. Only the manual
+   downloads for both architectures. Only the environment-protected
    `publish-image.yaml` workflow may request package write access, log in to
    GHCR or promote `latest`. Publication requires explicit opt-in for each
    candidate. Follow [RELEASING.md](RELEASING.md) for all new versions.

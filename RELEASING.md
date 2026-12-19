@@ -37,10 +37,11 @@ The GitHub release tag identifies the tested source commit.
 
 Create a `release-candidate/<version>` branch from current `main`. Increment
 the app revision and update the [changelog](orca_ade/CHANGELOG.md). Check
-`python3 scripts/update_upstream.py --verify` and push the branch. Run
-**Prepare or publish reviewed app images** on that branch with **publish**
-unchecked. Continue with [distribution review](#image-distribution-review).
-Keep the branch unchanged throughout testing and approval.
+`python3 scripts/update_upstream.py --verify` and push the branch. [Prepare app images](.github/workflows/prepare-image.yaml)
+runs on each candidate push. To repeat preparation, dispatch it on that branch.
+Keep the branch unchanged throughout testing and approval. Land workflow
+changes on main first. The approval workflow rejects a candidate with
+different workflow files.
 
 ## Automated upstream releases
 
@@ -59,14 +60,29 @@ the app catalog, production images, release tags and GitHub Releases alone.
 
 ## Image distribution review
 
-The [manual workflow](.github/workflows/publish-image.yaml) handles both
-app-only preparation and approval of either type of candidate. Check the
-commit, changelog, source coverage and both image digests before approval.
+### One-time GitHub setup
+
+Create an environment named `production` in Settings → Environments. Require
+the repository owner as reviewer, disable administrator bypass and allow
+only the `main` branch. A sole maintainer must be able to approve their own
+runs. Keep this environment protected. Only the publish job should use it.
+Store the dedicated age private identity in the **environment secret**
+`IMAGE_REVIEW_IDENTITY`. Keep a secure offline copy. Remove any repository
+secret of that name. Keep the matching public recipient in the repository
+Actions variable `IMAGE_REVIEW_RECIPIENT`. Never enter private keys in
+workflow inputs, commits, issues or logs.
+
+The [approval workflow](.github/workflows/publish-image.yaml) runs from
+`main` after a successful preparation. Its read-only job verifies the
+preparation, records the artifact IDs and digests, and shows the candidate
+version, commit, image digests and review hash. A scheduled check without
+a new candidate does not request approval. Check the commit, changelog,
+source coverage and both image digests before approving.
 
 ### Prepare and inspect
 
 1. Use the successful upstream preparation or the manual app-only run.
-   For a rehearsal, leave the other fields blank. This runs the shared tests
+   For a rehearsal, leave production unapproved. Preparation runs shared tests
    on both native runners. Each runner exports one OCI archive including an
    SPDX SBOM, imports it for the tests and verifies the Docker configuration
    against the export. An inventory records Debian packages, JavaScript
@@ -127,17 +143,15 @@ digest covers the file bytes. Rebuild both platforms and inspect the new
 evidence before approval. A matching digest confirms the reviewed inputs
 are unchanged. It cannot establish license compliance on its own.
 
-### After explicit approval
+### Approve in GitHub
 
-1. Save the successful preparation run ID and independently confirm the SHA-256
-   of `distribution/review.json`. Check the sealed archive hashes and confirm
-   the commit still matches the candidate branch. The candidate must include
-   current `main` and have a newer version. Keep `main` unchanged during promotion.
-2. Provide the dedicated identity temporarily as the Actions secret
-   `IMAGE_REVIEW_IDENTITY` for the trusted workflow. Run **Prepare or publish
-   reviewed app images** on the exact **candidate branch**. Select **publish**
-   and enter the run ID and review hash. Never enter private keys in the form.
-   Remove the secret after the run, including on failure.
+1. Open **Actions → Approve and publish app images** and choose the run for
+   the reviewed preparation. Check the summary and linked artifacts within
+   seven days. Keep `main` and the candidate unchanged during publication.
+2. Select **Review deployments**, choose **production** and select
+   **Approve and deploy**. Reject unexpected requests. No manual hash,
+   run ID or private key entry is needed. The protected job checks the
+   branch, commit and artifact identities again before using the secret.
 3. The workflow verifies the run and review hash, decrypts and checks the
    source archive, tags the commit and publishes a GitHub prerelease with
    the matching archive and download instructions. Preserve those assets.
@@ -145,7 +159,7 @@ are unchanged. It cannot establish license compliance on its own.
 4. The registry job checks the anonymous source download and both approved
    OCI archives before login. It copies them without rebuilding, verifies
    the index and pulls both images anonymously. Only then can it promote
-   `latest` for the highest release tag. The final job fast-forwards `main`,
+   `latest` for the highest release tag. The final step fast-forwards `main`,
    removes the matching automatic candidate branch and marks the release stable.
 5. Check the tag, release page and public downloads. On a separate test host,
    follow both README buttons, verify the image download, start the app and
@@ -161,8 +175,8 @@ Failures open or update an issue. Review the failing job before retrying.
 - If preparation fails, check the candidate branch, upstream files and signed
   source indexes. A changed or expired candidate needs a new review.
 - A failed promotion can leave a tag, a prerelease with sources or image tags.
-  Check them before retrying **failed jobs** in the same run with the original
-  approval. Restore the temporary secret only when a decryption step needs it.
+  Check them before retrying **failed jobs** in the same run. Review the
+  production deployment again and confirm that the original inputs match.
   Never move an existing tag, replace a published archive or approve a different
   image for the same version. Use a new revision if the release inputs change.
 - If the final release edit fails after the catalog update, check the commit,

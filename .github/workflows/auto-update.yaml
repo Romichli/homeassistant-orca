@@ -130,7 +130,7 @@ jobs:
           {
             echo "Review the sealed artifacts in run $GITHUB_RUN_ID within seven days."
             echo "Branch $BRANCH at $SHA"
-            echo "Follow RELEASING.md to approve publication. The app catalog is unchanged."
+            echo "Review the production deployment in Approve and publish app images."
           } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
