@@ -55,6 +55,32 @@ log messages, workflow strings and new changelog entries must be **English**.
    GHCR or promote `latest`. Publication requires explicit opt-in for each
    candidate. Follow [RELEASING.md](RELEASING.md) for all new versions.
 
+## Branch workflow
+
+`main` is the only permanent branch. Home Assistant reads the published app
+version from `orca_ade/config.yaml` on `main`. Never delete or force-push
+`main`.
+
+1. Fetch `origin` and fast-forward local `main` to `origin/main` before
+   starting new work. Preserve local changes and investigate any divergence.
+2. Create a short-lived branch from current `main`. Use `feature/<name>`
+   for new functionality, `fix/<name>` for fixes, `ci/<name>` for workflows
+   and builds, and `docs/<name>` for documentation. Test changes before
+   merging. Land workflow changes on `main` before preparing a candidate.
+3. For an app revision, create `release-candidate/<version>` from current
+   `main`. Include the tested changes, version bump and changelog. Reserve
+   `orca-ci/<version>/<run>-<attempt>` for automated upstream updates.
+4. Follow [RELEASING.md](RELEASING.md). Keep the candidate unchanged during
+   testing and approval, and keep both branches unchanged during publication.
+   Only the release workflow may fast-forward `main` to the new app version
+   after manual production approval and public download checks for both
+   architectures.
+5. After integration, fetch again and verify that each branch tip is in
+   `origin/main` before deleting the completed branch locally and on GitHub.
+   For release candidates, also verify that the release is stable and
+   `v<version>` points to the candidate commit. Preserve all release tags.
+   The release workflow removes its own automatic candidate on promotion.
+
 ## Local checks
 
 The offline tests use PyYAML to read the app manifest.
