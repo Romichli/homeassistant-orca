@@ -1,0 +1,1213 @@
+Corepack 0.37.0 and Yarn Classic 1.22.22
+Third-party notices for the bundled JavaScript
+
+Each entry identifies an npm package and its version. The parent tool's
+own license is separate. MIT and ISC refer to the shared texts at the end
+of this file. Apache-2.0 refers to the adjacent Apache-2.0 file. Additional
+terms and credits appear with the relevant component. The same terms apply
+to each package listed above a shared notice.
+
+Sources are the named npm releases unless otherwise indicated. Where an
+archive declares MIT or ISC without a separate license file, author or
+contributor credits identify the source of the code. These credits do not
+assign copyright ownership. Line wrapping and presentation are normalized.
+
+Corepack dependencies
+=====================
+
+  @zkochan/cmd-shim@6.0.0 [terms below]
+Copyright (c) Isaac Z. Schlueter ("Author")
+All rights reserved.
+
+The BSD License
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS
+BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  clipanion@3.2.1 [MIT]
+Copyright © 2019 Mael Nison
+
+Source: package README.md
+
+  cmd-extension@1.0.2 [MIT]
+Copyright (c) 2021 Zoltan Kochan
+
+  debug@4.4.3 [MIT]
+Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>
+Copyright (c) 2018-2021 Josh Junon
+
+  graceful-fs@4.2.12 [terms below]
+  isexe@4.0.0 [terms below]
+  tar@8.1.3 [terms below]
+# Blue Oak Model License
+
+Version 1.0.0
+
+## Purpose
+
+This license gives everyone as much permission to work with
+this software as possible, while protecting contributors
+from liability.
+
+## Acceptance
+
+In order to receive this license, you must agree to its
+rules.  The rules of this license are both obligations
+under that agreement and conditions to your license.
+You must not do anything with this software that triggers
+a rule that you cannot or will not follow.
+
+## Copyright
+
+Each contributor licenses you to do everything with this
+software that would otherwise infringe that contributor's
+copyright in it.
+
+## Notices
+
+You must ensure that everyone who gets a copy of
+any part of this software from you, with or without
+changes, also gets the text of this license or a link to
+<https://blueoakcouncil.org/license/1.0.0>.
+
+## Excuse
+
+If anyone notifies you in writing that you have not
+complied with [Notices](#notices), you can keep your
+license by taking all practical steps to comply within 30
+days after the notice.  If you do not do so, your license
+ends immediately.
+
+## Patent
+
+Each contributor licenses you to do everything with this
+software that would otherwise infringe any patent claims
+they can license or become able to license.
+
+## Reliability
+
+No contributor can revoke this license.
+
+## No Liability
+
+***As far as the law allows, this software comes as is,
+without any warranty or condition, and no contributor
+will be liable to anyone for any damages related to this
+software or this license, under any kind of legal claim.***
+
+  is-windows@1.0.2 [MIT]
+Copyright (c) 2015-2018, Jon Schlinkert.
+
+  ms@2.1.3 [MIT]
+Copyright (c) 2020 Vercel, Inc.
+
+  semver@7.8.6 [ISC]
+  which@7.0.0 [ISC]
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+  supports-color@11.0.0 [MIT]
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
+
+  typanion@3.14.0 [MIT]
+Copyright © 2020 Mael Nison
+
+Source: package README.md
+
+  v8-compile-cache@2.4.0 [MIT]
+Copyright (c) 2019 Andres Suarez
+
+Yarn dependencies
+=================
+
+  @zkochan/cmd-shim@3.1.0 [terms below]
+Copyright (c) Isaac Z. Schlueter ("Author")
+All rights reserved.
+
+The BSD License
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS
+BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  ajv@5.5.2 [MIT]
+Copyright (c) 2015 Evgeny Poberezkin
+
+  ansi-escapes@3.1.0 [MIT]
+  ansi-regex@2.1.1 [MIT]
+  ansi-regex@3.0.0 [MIT]
+  ansi-styles@3.2.1 [MIT]
+  array-find-index@1.0.2 [MIT]
+  builtin-modules@2.0.0 [MIT]
+  camelcase@4.1.0 [MIT]
+  chalk@2.3.2 [MIT]
+  cli-cursor@2.1.0 [MIT]
+  code-point-at@1.1.0 [MIT]
+  detect-indent@5.0.0 [MIT]
+  escape-string-regexp@1.0.5 [MIT]
+  figures@2.0.0 [MIT]
+  has-flag@1.0.0 [MIT]
+  has-flag@3.0.0 [MIT]
+  is-builtin-module@2.0.0 [MIT]
+  is-fullwidth-code-point@1.0.0 [MIT]
+  is-fullwidth-code-point@2.0.0 [MIT]
+  is-plain-obj@1.1.0 [MIT]
+  leven@2.1.0 [MIT]
+  loud-rejection@1.6.0 [MIT]
+  mimic-fn@1.2.0 [MIT]
+  normalize-url@2.0.1 [MIT]
+  number-is-nan@1.0.1 [MIT]
+  object-assign@4.1.1 [MIT]
+  onetime@2.0.1 [MIT]
+  os-tmpdir@1.0.2 [MIT]
+  path-is-absolute@1.0.1 [MIT]
+  prepend-http@2.0.0 [MIT]
+  query-string@5.1.1 [MIT]
+  restore-cursor@2.0.0 [MIT]
+  sort-keys@2.0.0 [MIT]
+  string-width@1.0.2 [MIT]
+  string-width@2.1.1 [MIT]
+  strip-ansi@3.0.1 [MIT]
+  strip-ansi@4.0.0 [MIT]
+  strip-bom@3.0.0 [MIT]
+  supports-color@3.2.3 [MIT]
+  supports-color@5.4.0 [MIT]
+  yn@2.0.0 [MIT]
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
+
+  any-promise@1.3.0 [MIT]
+Copyright (C) 2014-2016 Kevin Beaty
+
+  arr-diff@2.0.0 [MIT]
+  array-unique@0.2.1 [MIT]
+  is-extglob@1.0.0 [MIT]
+  is-glob@2.0.1 [MIT]
+  is-number@2.1.0 [MIT]
+  is-primitive@2.0.0 [MIT]
+  micromatch@2.3.11 [MIT]
+  preserve@0.2.0 [MIT]
+Copyright (c) 2014-2015, Jon Schlinkert.
+
+  arr-flatten@1.1.0 [MIT]
+  is-number@4.0.0 [MIT]
+  kind-of@6.0.2 [MIT]
+Copyright (c) 2014-2017, Jon Schlinkert.
+
+  asap@2.0.6 [MIT]
+Copyright 2009–2014 Contributors. All rights reserved.
+
+  asn1@0.2.4 [MIT]
+Copyright (c) 2011 Mark Cavage, All rights reserved.
+
+  assert-plus@1.0.0 [MIT]
+Copyright (c) 2012 Mark Cavage
+
+Source: package README.md
+
+  asynckit@0.4.0 [MIT]
+Copyright (c) 2016 Alex Indigo
+
+  aws-sign2@0.7.0 [Apache-2.0]
+  caseless@0.12.0 [Apache-2.0]
+  forever-agent@0.6.1 [Apache-2.0]
+  oauth-sign@0.8.2 [Apache-2.0]
+  request@2.87.0 [Apache-2.0]
+  spdx-correct@3.0.0 [Apache-2.0]
+  tunnel-agent@0.6.0 [Apache-2.0]
+  validate-npm-package-license@3.0.4 [Apache-2.0]
+
+  aws4@1.7.0 [MIT]
+Copyright 2013 Michael Hart (michael.hart.au@gmail.com)
+
+  babel-runtime@6.26.0 [MIT]
+Copyright (c) 2014-2017 Sebastian McKenzie <sebmck@gmail.com>
+
+https://raw.githubusercontent.com/babel/babel/v6.26.0/LICENSE
+
+  balanced-match@1.0.0 [MIT]
+(MIT)
+
+Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
+
+  bcrypt-pbkdf@1.0.2 [terms below]
+The Blowfish portions are under the following license:
+
+Blowfish block cipher for OpenBSD
+Copyright 1997 Niels Provos <provos@physnet.uni-hamburg.de>
+All rights reserved.
+
+Implementation advice by David Mazieres <dm@lcs.mit.edu>.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. The name of the author may not be used to endorse or promote products
+   derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+
+The bcrypt_pbkdf portions are under the following license:
+
+Copyright (c) 2013 Ted Unangst <tedu@openbsd.org>
+
+Permission to use, copy, modify, and distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+
+Performance improvements (Javascript-specific):
+
+Copyright 2016, Joyent Inc
+Author: Alex Wilson <alex.wilson@joyent.com>
+
+Permission to use, copy, modify, and distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  bl@1.2.2 [MIT]
+Copyright (c) 2013-2016 bl contributors
+
+
+*bl contributors listed at <https://github.com/rvagg/bl#contributors>*
+
+  brace-expansion@1.1.11 [MIT]
+Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
+
+  braces@1.8.5 [MIT]
+  expand-range@1.8.2 [MIT]
+  isobject@2.1.0 [MIT]
+  repeat-string@1.6.1 [MIT]
+Copyright (c) 2014-2016, Jon Schlinkert.
+
+  buffer-alloc-unsafe@1.1.0 [MIT]
+Contributors to index.js: Linus Unnebäck
+https://github.com/LinusU/buffer-alloc-unsafe/commits/93c66c6a1e0f812a55128036004d6ff8a561fd98/index.js
+
+  buffer-alloc@1.2.0 [MIT]
+Contributors to index.js: Linus Unnebäck and Mathias Buus
+https://github.com/LinusU/buffer-alloc/commits/a0d55382c805f3b117a055e0be203f13f2519cc5/index.js
+
+  buffer-fill@1.0.0 [MIT]
+Contributors to index.js: Linus Unnebäck and Mathias Buus
+https://github.com/LinusU/buffer-fill/commits/a2badd1de771c99285e385dccdebd63093f0285a/index.js
+
+  buffer-from@1.1.1 [MIT]
+Copyright (c) 2016, 2018 Linus Unnebäck
+
+  bytes@3.0.0 [MIT]
+Copyright (c) 2012-2014 TJ Holowaychuk <tj@vision-media.ca>
+Copyright (c) 2015 Jed Watson <jed.watson@me.com>
+
+  chardet@0.7.0 [MIT]
+Copyright (C) 2018 Dmitry Shirokov
+
+  chownr@1.0.1 [ISC]
+  glob@7.1.2 [ISC]
+  ini@1.3.5 [ISC]
+  json-stringify-safe@5.0.1 [ISC]
+  minimatch@3.0.4 [ISC]
+  mute-stream@0.0.7 [ISC]
+  once@1.4.0 [ISC]
+  read@1.0.7 [ISC]
+  rimraf@2.6.2 [ISC]
+  semver@5.5.0 [ISC]
+  wrappy@1.0.2 [ISC]
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+  ci-info@1.1.3 [MIT]
+Copyright (c) 2016-2017 Thomas Watson Steen
+
+  cli-table3@0.4.0 [MIT]
+Copyright (c) 2014 James Talmage <james.talmage@jrtechnical.com>
+
+  cli-width@2.2.0 [ISC]
+Copyright (c) 2015, Ilya Radchenko <ilya@burstcreations.com>
+
+  co@4.6.0 [MIT]
+Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>
+
+  color-convert@1.9.2 [MIT]
+Copyright (c) 2011-2016 Heather Arthur <fayearthur@gmail.com>
+
+  color-name@1.1.1 [MIT]
+Copyright (c) 2015 Dmitry Ivanov
+
+  colors@1.3.2 [MIT]
+Original Library
+  - Copyright (c) Marak Squires
+
+Additional Functionality
+ - Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
+
+  combined-stream@1.0.6 [MIT]
+  delayed-stream@1.0.0 [MIT]
+Copyright (c) 2011 Debuggable Limited <felix@debuggable.com>
+
+  commander@2.16.0 [MIT]
+Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>
+
+  concat-map@0.0.1 [MIT]
+  deep-equal@1.0.1 [MIT]
+  fast-json-stable-stringify@2.0.0 [MIT]
+  is-typedarray@1.0.0 [MIT]
+  resolve@1.8.1 [MIT]
+This software is released under the MIT license:
+
+  core-js@2.5.7 [MIT]
+Copyright (c) 2014-2018 Denis Pushkarev
+
+  core-util-is@1.0.2 [MIT]
+Copyright Node.js contributors. All rights reserved.
+
+  currently-unhandled@0.4.1 [MIT]
+Copyright (c) James Talmage <james@talmage.io> (github.com/jamestalmage)
+
+  death@1.1.0 [MIT]
+Copyright (c) 2012, JP Richardson <jprichardson@gmail.com>
+
+  debug@3.1.0 [MIT]
+Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>
+
+  decode-uri-component@0.2.0 [MIT]
+Copyright (c) Sam Verschueren <sam.verschueren@gmail.com> (github.com/SamVerschueren)
+
+  dnscache@1.0.1 [terms below]
+Copyright (c) 2013, Yahoo! Inc.  All rights reserved.
+
+Redistribution and use of this software in source and binary forms,
+with or without modification, are permitted provided that the following
+conditions are met:
+
+* Redistributions of source code must retain the above
+  copyright notice, this list of conditions and the
+  following disclaimer.
+
+* Redistributions in binary form must reproduce the above
+  copyright notice, this list of conditions and the
+  following disclaimer in the documentation and/or other
+  materials provided with the distribution.
+
+* Neither the name of Yahoo! Inc. nor the names of its
+  contributors may be used to endorse or promote products
+  derived from this software without specific prior
+  written permission of Yahoo! Inc.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  duplexify@3.6.0 [MIT]
+  end-of-stream@1.4.1 [MIT]
+  peek-stream@1.1.3 [MIT]
+  pump@1.0.3 [MIT]
+  pump@2.0.1 [MIT]
+  pumpify@1.5.1 [MIT]
+  tar-fs@1.16.3 [MIT]
+  tar-stream@1.6.1 [MIT]
+Copyright (c) 2014 Mathias Buus
+
+  ecc-jsbn@0.1.2 [MIT]
+Copyright (c) 2014 Jeremie Miller
+
+  esprima@4.0.1 [terms below]
+Copyright JS Foundation and other contributors, https://js.foundation/
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL <COPYRIGHT HOLDER> BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  expand-brackets@0.1.5 [MIT]
+  is-posix-bracket@0.1.1 [MIT]
+Copyright (c) 2015-2016, Jon Schlinkert.
+
+  extend@3.0.2 [MIT]
+Copyright (c) 2014 Stefan Thomas
+
+  external-editor@3.0.3 [MIT]
+Copyright (c) 2016 Kevin Gravier
+
+  extglob@0.3.2 [MIT]
+  glob-base@0.3.0 [MIT]
+  is-equal-shallow@0.1.3 [MIT]
+  is-extendable@0.1.1 [MIT]
+  parse-glob@3.0.4 [MIT]
+Copyright (c) 2015, Jon Schlinkert.
+
+  extsprintf@1.3.0 [MIT]
+  extsprintf@1.4.0 [MIT]
+  jsprim@1.4.1 [MIT]
+Copyright (c) 2012, Joyent, Inc. All rights reserved.
+
+  fast-deep-equal@1.1.0 [MIT]
+  json-schema-traverse@0.3.1 [MIT]
+Copyright (c) 2017 Evgeny Poberezkin
+
+  filename-regex@2.0.1 [MIT]
+  for-own@0.1.5 [MIT]
+Copyright (c) 2014-2015, 2017, Jon Schlinkert
+
+  fill-range@2.2.4 [MIT]
+Copyright (c) 2014-2018, Jon Schlinkert.
+
+  for-in@1.0.2 [MIT]
+  kind-of@3.2.2 [MIT]
+  normalize-path@2.1.1 [MIT]
+Copyright (c) 2014-2017, Jon Schlinkert
+
+  form-data@2.3.2 [MIT]
+Copyright (c) 2012 Felix Geisendörfer (felix@debuggable.com) and contributors
+
+  fs-constants@1.0.0 [MIT]
+Copyright (c) 2018 Mathias Buus
+
+  fs.realpath@1.0.0 [terms below]
+The ISC License
+
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+----
+
+This library bundles a version of the `fs.realpath` and `fs.realpathSync`
+methods from Node.js v0.10 under the terms of the Node.js MIT license.
+
+Node's license follows, also included at the header of `old.js` which contains
+the licensed code:
+
+  Copyright Joyent, Inc. and other Node contributors.
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+  DEALINGS IN THE SOFTWARE.
+
+  glob-parent@2.0.0 [ISC]
+Copyright (c) 2015 Elan Shanker
+
+  graceful-fs@4.1.11 [ISC]
+Copyright (c) Isaac Z. Schlueter, Ben Noordhuis, and Contributors
+
+  gunzip-maybe@1.4.1 [MIT]
+  stream-shift@1.0.0 [MIT]
+  to-buffer@1.1.1 [MIT]
+Copyright (c) 2016 Mathias Buus
+
+  har-schema@2.0.0 [ISC]
+  har-validator@5.0.3 [ISC]
+  mkdirp-promise@5.0.1 [ISC]
+Copyright (c) 2015, Ahmad Nassri <ahmad@ahmadnassri.com>
+
+  hash-for-dep@1.2.3 [ISC]
+Package author: Stefan Penner
+
+  http-signature@1.2.0 [MIT]
+  sshpk@1.14.2 [MIT]
+Copyright Joyent, Inc. All rights reserved.
+
+  iconv-lite@0.4.24 [MIT]
+Copyright (c) 2011 Alexander Shtuchkin
+
+  inflight@1.0.6 [ISC]
+  inherits@2.0.3 [ISC]
+Copyright (c) Isaac Z. Schlueter
+
+  inquirer@6.2.0 [MIT]
+Copyright (c) 2012 Simon Boudrias
+https://github.com/SBoudrias/Inquirer.js/blob/b5514b897383884f9f471b7b1e67ba341c4fa898/LICENSE-MIT
+
+  invariant@2.2.4 [MIT]
+Copyright (c) 2013-present, Facebook, Inc.
+
+  is-buffer@1.1.6 [MIT]
+  safe-buffer@5.1.2 [MIT]
+Copyright (c) Feross Aboukhadijeh
+
+  is-ci@1.1.0 [MIT]
+Copyright (c) 2016-2018 Thomas Watson Steen
+
+  is-deflate@1.0.0 [MIT]
+Copyright (c) 2016 Thomas Watson Steen
+
+  is-dotfile@1.0.3 [MIT]
+Copyright (c) 2015-2017, Jon Schlinkert
+
+  is-gzip@1.0.0 [MIT]
+Copyright (c) Kevin Mårtensson
+
+https://raw.githubusercontent.com/kevva/is-gzip/be4085dfd55db9f19c7af8341558e29d2ce44837/LICENSE.md
+
+  is-promise@2.1.0 [MIT]
+Copyright (c) 2014 Forbes Lindesay
+
+  is-webpack-bundle@1.0.0 [MIT]
+COPYRIGHT (c) 2017-present James Kyle <me@thejameskyle.com>
+
+MIT License
+
+  is-windows@1.0.2 [MIT]
+Copyright (c) 2015-2018, Jon Schlinkert.
+
+  isarray@1.0.0 [MIT]
+Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
+
+Source: package README.md
+
+  isstream@0.1.2 [MIT]
+Copyright (c) 2015 Rod Vagg
+
+  js-yaml@3.13.1 [MIT]
+Copyright (C) 2011-2015 by Vitaly Puzrin
+
+  jsbn@0.1.1 [terms below]
+Licensing
+---------
+
+This software is covered under the following copyright:
+
+/*
+ * Copyright (c) 2003-2005  Tom Wu
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS-IS" AND WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS, IMPLIED OR OTHERWISE, INCLUDING WITHOUT LIMITATION, ANY
+ * WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * IN NO EVENT SHALL TOM WU BE LIABLE FOR ANY SPECIAL, INCIDENTAL,
+ * INDIRECT OR CONSEQUENTIAL DAMAGES OF ANY KIND, OR ANY DAMAGES WHATSOEVER
+ * RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER OR NOT ADVISED OF
+ * THE POSSIBILITY OF DAMAGE, AND ON ANY THEORY OF LIABILITY, ARISING OUT
+ * OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * In addition, the following condition applies:
+ *
+ * All redistributions must retain an intact copy of this copyright notice
+ * and disclaimer.
+ */
+
+Address all questions regarding this license to:
+
+  Tom Wu
+  tjw@cs.Stanford.EDU
+
+  json-schema@0.2.3 [MIT and BSD notice below]
+Only lib/validate.js is bundled. The original header includes these lines.
+Copyright (c) 2007 Kris Zyp SitePen (www.sitepen.com)
+Licensed under the MIT (MIT-LICENSE.txt) license.
+https://github.com/kriszyp/json-schema/blob/07ae2c618b5f581dbc108e065f4f95dcf0a1d85f/lib/validate.js
+
+The package metadata lists AFL 2.1 or BSD. The author later clarified
+the header as AFL-2.1 OR BSD-3-Clause. The BSD option from that revision
+is reproduced here alongside the original MIT credit and shared MIT terms.
+https://github.com/kriszyp/json-schema/commit/55a6a1bbcd6e425b317dce71dbb36d9733a32716
+https://github.com/kriszyp/json-schema/blob/55a6a1bbcd6e425b317dce71dbb36d9733a32716/LICENSE
+
+BSD 3-Clause "New" License:
+**********************
+
+Copyright (c) 2005-2015, The Dojo Foundation
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright notice, this
+    list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+  * Neither the name of the Dojo Foundation nor the names of its contributors
+    may be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  lodash._baseclone@4.5.7 [MIT]
+  lodash.toarray@4.4.0 [MIT]
+Copyright jQuery Foundation and other contributors <https://jquery.org/>
+
+Based on Underscore.js, copyright Jeremy Ashkenas,
+DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
+
+This software consists of voluntary contributions made by many
+individuals. For exact contribution history, see the revision history
+available at https://github.com/lodash/lodash
+
+The following license applies to all parts of this software except as
+documented below:
+
+====
+
+[See Shared MIT terms below.]
+
+====
+
+Copyright and related rights for sample code are waived via CC0. Sample
+code is defined as all source code displayed within the prose of the
+documentation.
+
+CC0: http://creativecommons.org/publicdomain/zero/1.0/
+
+====
+
+Files located in the node_modules and vendor directories are externally
+maintained libraries used by this software which have their own
+licenses; we recommend you read them, as their terms may differ from the
+terms above.
+
+  lodash.clone@4.3.2 [MIT]
+Copyright 2012-2016 The Dojo Foundation <http://dojofoundation.org/>
+Based on Underscore.js, copyright 2009-2016 Jeremy Ashkenas,
+DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
+
+  lodash@4.17.10 [MIT]
+Copyright JS Foundation and other contributors <https://js.foundation/>
+
+Based on Underscore.js, copyright Jeremy Ashkenas,
+DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
+
+This software consists of voluntary contributions made by many
+individuals. For exact contribution history, see the revision history
+available at https://github.com/lodash/lodash
+
+The following license applies to all parts of this software except as
+documented below:
+
+====
+
+[See Shared MIT terms below.]
+
+====
+
+Copyright and related rights for sample code are waived via CC0. Sample
+code is defined as all source code displayed within the prose of the
+documentation.
+
+CC0: http://creativecommons.org/publicdomain/zero/1.0/
+
+====
+
+Files located in the node_modules and vendor directories are externally
+maintained libraries used by this software which have their own
+licenses; we recommend you read them, as their terms may differ from the
+terms above.
+
+  math-random@1.0.1 [MIT]
+Package author: Michael Rhodes
+
+  mime-db@1.35.0 [MIT]
+  thenify-all@1.6.0 [MIT]
+Copyright (c) 2014 Jonathan Ong me@jongleberry.com
+
+  mime-types@2.1.19 [MIT]
+Copyright (c) 2014 Jonathan Ong <me@jongleberry.com>
+Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>
+
+  mkdirp@0.5.1 [MIT]
+Copyright 2010 James Halliday (mail@substack.net)
+
+This project is free software released under the MIT/X11 license:
+
+  ms@2.0.0 [MIT]
+Copyright (c) 2016 Zeit, Inc.
+
+  mz@2.7.0 [MIT]
+Copyright (c) 2014-2016 Jonathan Ong me@jongleberry.com and Contributors
+
+  node-emoji@1.8.1 [MIT]
+Copyright (c) 2014 Daniel Bugl
+
+  npm-logical-tree@1.2.1 [terms below]
+  ssri@5.3.0 [terms below]
+ISC License
+
+Copyright (c) npm, Inc.
+
+Permission to use, copy, modify, and/or distribute this software for
+any purpose with or without fee is hereby granted, provided that the
+above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE COPYRIGHT HOLDER DISCLAIMS
+ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
+CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE
+USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  object-path@0.11.4 [MIT]
+Copyright (c) 2015 Mario Casciaro
+
+  object.omit@2.0.1 [MIT]
+Copyright (c) 2014-2016, Jon Schlinkert
+
+  path-parse@1.0.5 [MIT]
+MIT © Javier Blanco (http://jbgutierrez.info)
+
+  performance-now@2.1.0 [MIT]
+Copyright (c) 2013 Braveg1rl
+
+  process-nextick-args@2.0.0 [terms below]
+# Copyright (c) 2015 Calvin Metcalf
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+**THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.**
+
+  proper-lockfile@2.0.1 [MIT]
+Copyright (c) 2014 IndigoUnited
+
+  puka@1.0.0 [MIT]
+Copyright 2017 Ryan Hendrickson <ryan.hendrickson@alum.mit.edu>
+
+  punycode@1.4.1 [MIT]
+Copyright Mathias Bynens <https://mathiasbynens.be/>
+
+  qs@6.5.2 [terms below]
+Copyright (c) 2014 Nathan LaFreniere and other contributors.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * The names of any contributors may not be used to endorse or promote
+      products derived from this software without specific prior written
+      permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS AND CONTRIBUTORS BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+                                  *   *   *
+
+The complete list of contributors can be found at: https://github.com/hapijs/qs/graphs/contributors
+
+  randomatic@3.0.0 [MIT]
+Copyright (c) 2013-2017, Jon Schlinkert.
+
+  readable-stream@2.3.6 [terms below]
+  string_decoder@1.1.1 [terms below]
+Node.js is licensed for use as follows:
+
+"""
+Copyright Node.js contributors. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+"""
+
+This license applies to parts of Node.js originating from the
+https://github.com/joyent/node repository:
+
+"""
+Copyright Joyent, Inc. and other Node contributors. All rights reserved.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+"""
+
+  regex-cache@0.4.4 [MIT]
+Copyright (c) 2015-2017, Jon Schlinkert.
+
+  remove-trailing-separator@1.1.0 [ISC]
+Package author: darsain
+
+  repeat-element@1.1.2 [MIT]
+Copyright (c) 2015 Jon Schlinkert
+
+  request-capture-har@1.2.2 [MIT]
+Copyright (c) 2016 Lars Thorup
+
+  retry@0.10.1 [MIT]
+Copyright (c) 2011:
+Tim Koschützki (tim@debuggable.com)
+Felix Geisendörfer (felix@debuggable.com)
+
+  run-async@2.3.0 [MIT]
+Copyright (c) 2014 Simon Boudrias
+
+  rxjs@6.3.3 [Apache-2.0]
+Copyright (c) 2015-2018 Google, Inc., Netflix, Inc., Microsoft Corp. and contributors
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+  safer-buffer@2.1.2 [MIT]
+Copyright (c) 2018 Nikita Skovoroda <chalkerx@gmail.com>
+
+  signal-exit@3.0.2 [ISC]
+Copyright (c) 2015, Contributors
+
+  spdx-exceptions@2.1.0 [CC-BY-3.0]
+SPDX exception identifiers compiled by Kyle E. Mitchell.
+Copyright © 2010-2015 Linux Foundation and its Contributors. Licensed
+under the Creative Commons Attribution License 3.0 Unported. All other
+rights are expressly reserved. Yarn embeds the list as JavaScript data.
+https://github.com/kemitchell/spdx-exceptions.json/tree/94810da928383b931e22c25f53ad2d4703b50079
+https://creativecommons.org/licenses/by/3.0/
+
+  spdx-expression-parse@3.0.0 [MIT]
+Copyright (c) 2015 Kyle E. Mitchell & other authors listed in AUTHORS
+
+  spdx-license-ids@3.0.0 [CC0-1.0]
+Shinnosuke Watanabe, SPDX license identifiers, including deprecated IDs.
+https://github.com/shinnn/spdx-license-ids/tree/bebc9a4ca38d67f94cd42e9beceaca2c7e647cfb
+https://creativecommons.org/publicdomain/zero/1.0/
+
+  strict-uri-encode@1.1.0 [MIT]
+Copyright (c) Kevin Mårtensson <kevinmartensson@gmail.com> (github.com/kevva)
+
+  thenify@3.3.0 [MIT]
+Copyright (c) 2014-2016 Jonathan Ong me@jongleberry.com and contributors
+
+  through2@2.0.3 [MIT]
+The MIT License (MIT)
+
+Copyright (c) 2016 Rod Vagg (the "Original Author") and additional contributors
+
+  through@2.3.8 [MIT, Apache-2.0 notice]
+Apache License, Version 2.0
+
+Copyright (c) 2011 Dominic Tarr
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Copyright (c) 2011 Dominic Tarr
+
+  tmp@0.0.33 [MIT]
+Copyright (c) 2014 KARASZI István
+
+  tough-cookie@2.3.4 [terms below]
+Copyright (c) 2015, Salesforce.com, Inc.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of Salesforce.com nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+===
+
+The following exceptions apply:
+
+===
+
+`public_suffix_list.dat` was obtained from
+<https://publicsuffix.org/list/public_suffix_list.dat> via
+<http://publicsuffix.org>. The license for this file is MPL/2.0.  The header of
+that file reads as follows:
+
+  // This Source Code Form is subject to the terms of the Mozilla Public
+  // License, v. 2.0. If a copy of the MPL was not distributed with this
+  // file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+Source for the suffix data and generator used by this release:
+https://github.com/salesforce/tough-cookie/blob/e4dfb0aec5d25e9e982805417a5d936071badc17/public_suffix_list.dat
+https://github.com/salesforce/tough-cookie/blob/e4dfb0aec5d25e9e982805417a5d936071badc17/generate-pubsuffix.js
+https://github.com/salesforce/tough-cookie/blob/e4dfb0aec5d25e9e982805417a5d936071badc17/lib/pubsuffix.js
+
+  tslib@1.9.3 [Apache-2.0]
+/*! *****************************************************************************
+Copyright (c) Microsoft Corporation. All rights reserved.
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License. You may obtain a copy of the
+License at http://www.apache.org/licenses/LICENSE-2.0
+
+THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
+WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
+MERCHANTABLITY OR NON-INFRINGEMENT.
+
+See the Apache Version 2.0 License for specific language governing permissions
+and limitations under the License.
+***************************************************************************** */
+
+  tweetnacl@0.14.5 [terms below]
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org>
+
+  util-deprecate@1.0.2 [MIT]
+Copyright (c) 2014 Nathan Rajlich <nathan@tootallnate.net>
+
+  uuid@3.3.2 [MIT]
+Copyright (c) 2010-2016 Robert Kieffer and other contributors
+
+  v8-compile-cache@2.0.0 [MIT]
+Package author: Andres Suarez
+Yarn ships v8-compile-cache.js separately.
+
+  verror@1.10.0 [MIT]
+Copyright (c) 2016, Joyent, Inc. All rights reserved.
+
+  webpack@2.7.0 [MIT]
+Copyright JS Foundation and other contributors
+
+  xtend@4.0.1 [MIT]
+Copyright (c) 2012-2014 Raynos.
+
+Shared MIT terms
+----------------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Shared ISC terms
+----------------
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

@@ -3,6 +3,7 @@
 ## 1.4.314-3
 
 - Apply the Agent CLIs selection to new Orca workspaces and sessions at each app start. Deselecting Claude Code also hides Claude Agent Teams. Installed files and accounts are preserved.
+- Include third-party notices for the JavaScript bundled with Corepack and Yarn Classic.
 
 ## 1.4.314-2
 

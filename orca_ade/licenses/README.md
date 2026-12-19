@@ -30,7 +30,25 @@ under the [MIT license](docker-node-LICENSE). See `/usr/local/LICENSE` for
 Node.js and its bundled notices, `/usr/local/lib/node_modules/npm/LICENSE`
 for npm (Artistic 2.0), `/usr/local/lib/node_modules/corepack/LICENSE.md`
 for Corepack (MIT) and `/opt/yarn-v*/LICENSE` for Yarn Classic (BSD-2-Clause).
-Keep the notices in each dependency tree. Additional npm attributions follow.
+Keep the notices in each dependency tree.
+
+### JavaScript bundled with Corepack and Yarn
+
+[JavaScript notices](javascript-notices.txt) lists the third-party code inside
+[Corepack 0.37.0](https://github.com/nodejs/corepack/tree/v0.37.0) and
+[Yarn Classic 1.22.22](https://github.com/yarnpkg/yarn/tree/v1.22.22).
+The inventory covers 14 Corepack and 230 Yarn package versions, including
+Yarn's separate copy of `v8-compile-cache.js`. Package names and versions
+identify the corresponding npm archives. Shared terms appear once, with
+credits and additional conditions next to the relevant packages.
+
+The notices preserve the original MIT credit in `json-schema` 0.2.3's
+`lib/validate.js` and include the BSD option from the
+[author's subsequent clarification](https://github.com/kriszyp/json-schema/commit/55a6a1bbcd6e425b317dce71dbb36d9733a32716).
+For packages that declare a license without shipping its text, the
+supplement identifies the author or source contributors where available.
+
+### Additional npm attributions
 
 - [@npmcli/agent 4.0.2](https://github.com/npm/agent/tree/db7852869c74ceb8985d7c36b291a2e7a866741c)
   identifies GitHub Inc. as author and declares ISC. The [ISC text](npm-agent-ISC)
