@@ -354,7 +354,7 @@ installs in `/data/orca/.pi-defaults-offered` so removed defaults stay removed.
 | Previous server restored | Check space, network and the pinned release before restarting to retry. The app revision stays the same during server recovery. |
 | No pairing code | Enable `show_pairing_on_start`, remove `--no-pairing` from `extra_args`, choose the client with `mobile_pairing`, save and restart the app. |
 | Link opens but cannot connect | Set `pairing_address` to the host's reachable LAN or Tailscale IP. Verify private network access to TCP 6768 and pair again. |
-| Agent missing after startup | Check `install_agents` and npm connectivity. The server can start after an agent install fails. Review the private install log and restart the app to retry. |
+| Agent missing after startup | Check **Agent CLIs** and look for `Orca agent selection verified`. This confirms launcher settings only. If installation failed, check npm connectivity and the private install log, then restart the app to retry. |
 | Claude sign-in stalls | Select `claude`, restart the app, run `claude` in an Orca terminal and use `/login`. Choose **System default** in Accounts. |
 | DeepSeek reports `MISSING_CREDENTIAL` | Set `deepseek_api_key` or provide `DEEPSEEK_API_KEY` through `env_vars`. |
 | Home Assistant MCP server missing | Enable the **Model Context Protocol Server** integration and restart the app. The Core API remains available without MCP. |

@@ -1,6 +1,7 @@
 """Orca launcher selection tests with no access to the user's profile."""
 import json
 import os
+import struct
 from pathlib import Path
 import tempfile
 import unittest
@@ -61,3 +62,16 @@ class AgentSelection(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     sync_agents.launch_settings(directory)
             connect.assert_not_called()
+
+    def test_checks_local_peer_before_sending_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sync_agents.socket, "socket") as connect:
+            directory = Path(tmp)
+            metadata = dict(transports=[dict(kind="unix", endpoint=str(directory / "orca.sock"))],
+                            pid=42, authToken="fixture")
+            (directory / "orca-runtime.json").write_text(json.dumps(metadata))
+            client = connect.return_value.__enter__.return_value
+            for pid, uid in [(43, os.getuid()), (42, os.getuid() + 1)]:
+                client.getsockopt.return_value = struct.pack("3i", pid, uid, 0)
+                with self.assertRaises(ValueError):
+                    sync_agents.launch_settings(directory)
+                client.sendall.assert_not_called()

@@ -74,6 +74,9 @@ for _ in $(seq 1 120); do
     test -f "$HOME/.codex/skills/home-assistant/SKILL.md"
     grep -q 'Orca upgrade confirmed' "$LOG"
     test ! -e /data/orca-server.previous
+    # Exercise re-enabling launchers against the real server without npm installs.
+    env -i HOME="$HOME" /usr/bin/python3 -I /opt/orca-ha/scripts/sync_agents.py "$$" pi claude
+    env -i HOME="$HOME" /usr/bin/python3 -I /opt/orca-ha/scripts/sync_agents.py "$$"
     # shellcheck disable=SC2016
     jq -e '.mcpServers.homeassistant | .enabled == false and .headers.Authorization == "Bearer ${SUPERVISOR_TOKEN}"' \
       "$HOME/.pi/agent/mcp.json" >/dev/null
