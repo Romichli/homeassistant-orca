@@ -17,8 +17,8 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
   permissions read-only and workflow approval of pull requests disabled.
   Keep the [branch ruleset](https://github.com/rboeters/homeassistant-orca/rules)
   blocking deletion and force pushes on `main`. Check that the
-  updater can still push a fast-forward commit and tag and delete its own
-  temporary branch before requiring any further protections.
+  publisher can still push a fast-forward commit and tag and delete its own
+  `release-candidate/` or `orca-ci/` branch before requiring further protections.
 - Keep a working installation and its encrypted backup available. Use a
   separate Home Assistant OS test instance for a clean install. Repository
   URLs determine app IDs, so switching URLs can produce a separate app
@@ -159,8 +159,11 @@ are unchanged. It cannot establish license compliance on its own.
 4. The registry job checks the anonymous source download and both approved
    OCI archives before login. It copies them without rebuilding, verifies
    the index and pulls both images anonymously. Only then can it promote
-   `latest` for the highest release tag. The final step fast-forwards `main`,
-   removes the matching automatic candidate branch and marks the release stable.
+   `latest` for the highest release tag. The final step fast-forwards `main`
+   and marks the release stable. It then checks the remote `main` and release
+   tag against the approved commit and deletes only the matching remote
+   `release-candidate/<version>` or `orca-ci/<version>/<run>-<attempt>` branch.
+   A concurrent push to that branch prevents deletion.
 5. Check the tag, release page and public downloads. On a separate test host,
    follow both README buttons, verify the image download, start the app and
    check the terminal and pairing. Disable startup pairing and confirm that
@@ -182,3 +185,7 @@ Failures open or update an issue. Review the failing job before retrying.
 - If the final release edit fails after the catalog update, check the commit,
   tag and public pulls before retrying activation. A divergent `main` blocks
   the fast-forward. Never force-push to resolve a conflict.
+- A cleanup warning leaves the stable release in place. Check the remote
+  branch tip, tag and `main` before removing a leftover candidate. Preserve
+  any new commits. Local branches are unaffected. Use `git fetch --prune origin`
+  to remove stale remote references from a clone.

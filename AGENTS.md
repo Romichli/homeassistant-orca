@@ -79,7 +79,10 @@ version from `orca_ade/config.yaml` on `main`. Never delete or force-push
    `origin/main` before deleting the completed branch locally and on GitHub.
    For release candidates, also verify that the release is stable and
    `v<version>` points to the candidate commit. Preserve all release tags.
-   The release workflow removes its own automatic candidate on promotion.
+   Once the release is stable, the workflow deletes only its matching remote
+   `release-candidate/` or `orca-ci/` branch if the tip still matches the
+   approved commit. Check any cleanup warning before intervening. Run
+   `git fetch --prune origin` to refresh remote references in local clones.
 
 ## Local checks
 

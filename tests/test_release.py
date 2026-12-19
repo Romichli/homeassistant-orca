@@ -234,6 +234,81 @@ esac''',
         self.assertEqual(self.git("rev-parse", "origin/main"), candidate)
         self.assertNotIn("orca-ci/", self.git("ls-remote", "--refs", "origin"))
 
+    def test_manual_release_removes_only_the_published_candidate(self):
+        branch = "release-candidate/1.2.3-1"
+        self.git("push", "origin", "HEAD:refs/heads/" + branch)
+        self.env["CANDIDATE_BRANCH"] = branch
+        (self.root / "allow-release").touch()
+        self.publish()
+        self.git("fetch", "origin", "--tags")
+        self.execute("activate_release", True)
+        self.execute("activate_release", True)
+        refs = self.git("ls-remote", "--refs", "origin")
+        self.assertNotIn(branch, refs)
+        self.assertIn(self.env["GITHUB_REF_NAME"], refs)
+        self.assertIn(self.env["GITHUB_SHA"] + "\trefs/heads/main", refs)
+        self.assertIn(self.env["GITHUB_SHA"] + "\trefs/tags/v1.2.3-1", refs)
+        self.assertTrue((self.root / "stable").exists())
+
+    def test_failed_release_edit_keeps_branch_until_activation_retry(self):
+        self.publish(False)  # Tag exists, but the release API is unavailable.
+        self.git("fetch", "origin", "--tags")
+        self.execute("activate_release", False)
+        branch = self.env["GITHUB_REF_NAME"]
+        self.assertIn(branch, self.git("ls-remote", "--heads", "origin"))
+        (self.root / "released").touch()
+        self.execute("activate_release", True)
+        self.assertNotIn(branch, self.git("ls-remote", "--heads", "origin"))
+
+    def test_push_during_release_edit_survives_cleanup(self):
+        (self.root / "allow-release").touch()
+        self.publish()
+        self.git("fetch", "origin", "--tags")
+        with (self.root / "gh").open("a") as gh:
+            gh.write('set -e\n'
+                     'git ls-remote --exit-code origin "refs/heads/$GITHUB_REF_NAME"\n'
+                     'git commit --allow-empty -m "new work"\n'
+                     'git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"\n')
+        self.execute("activate_release", True)
+        refs = self.git("ls-remote", "--heads", "origin")
+        self.assertIn(self.git("rev-parse", "HEAD") + "\trefs/heads/" + self.env["GITHUB_REF_NAME"], refs)
+        self.assertIn(self.env["GITHUB_SHA"] + "\trefs/heads/main", refs)
+
+    def test_missing_remote_tag_prevents_cleanup_even_with_a_local_tag(self):
+        (self.root / "allow-release").touch()
+        self.publish()
+        self.git("fetch", "origin", "--tags")
+        with (self.root / "gh").open("a") as gh:
+            gh.write('git push origin :refs/tags/v1.2.3-1\n')
+        self.execute("activate_release", True)
+        refs = self.git("ls-remote", "--refs", "origin")
+        self.assertNotIn("refs/tags/v1.2.3-1", refs)
+        self.assertIn(self.env["GITHUB_REF_NAME"], refs)
+
+    def test_changed_candidate_blocks_activation_before_catalog_update(self):
+        (self.root / "allow-release").touch()
+        self.publish()
+        self.git("fetch", "origin", "--tags")
+        self.git("commit", "--allow-empty", "-m", "new work")
+        self.git("push", "origin", "HEAD:refs/heads/" + self.env["GITHUB_REF_NAME"])
+        self.git("checkout", "--detach", self.env["GITHUB_SHA"])
+        before = self.git("ls-remote", "--refs", "origin")
+        self.execute("activate_release", False)
+        self.assertEqual(self.git("ls-remote", "--refs", "origin"), before)
+        self.assertFalse((self.root / "stable").exists())
+
+    def test_activation_rejects_an_unrelated_branch_even_at_the_same_commit(self):
+        (self.root / "allow-release").touch()
+        self.publish()
+        self.git("fetch", "origin", "--tags")
+        for branch in ("release-candidate/1.2.3-2", "orca-ci/1.2.3-1/43-1", "feature/work"):
+            with self.subTest(branch=branch):
+                self.git("push", "origin", "HEAD:refs/heads/" + branch)
+                self.env["CANDIDATE_BRANCH"] = branch
+                before = self.git("ls-remote", "--refs", "origin")
+                self.execute("activate_release", False)
+                self.assertEqual(self.git("ls-remote", "--refs", "origin"), before)
+
     def test_corrupt_or_unapproved_sources_cannot_create_a_tag(self):
         self.env["APPROVED"] = "0"*64
         self.publish(False)
