@@ -16,7 +16,7 @@ configuration:
     description: 起動時にリンクを表示する場合、オンでスマートフォン用の QR コード、オフでパソコン用のリンクが表示されます。
   install_agents:
     name: エージェント CLI
-    description: 初回起動時に /data へインストールされるエージェント CLI。opencode/pi は DeepSeek をネイティブに利用し、claude/codex は Orca の管理ログインを有効にします。dsh は実験的な DeepSeek Harness です。
+    description: 起動時に選択した CLI をインストールし、Orca で有効にします。選択を解除したエージェントは新規ワークスペースの候補から外れます。ファイルとアカウントは保持されます。
   deepseek_api_key:
     name: DeepSeek API キー
     description: DEEPSEEK_API_KEY としてエクスポートされます（ヘッドレスモードで独自の認証情報ストアを無視する DeepSeek Harness に必要）。アプリ設定に保存されるためバックアップに含まれます。

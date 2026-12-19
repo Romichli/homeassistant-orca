@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.314-3
+
+- Apply the Agent CLIs selection to new Orca workspaces and sessions at each app start. Deselecting Claude Code also hides Claude Agent Teams. Installed files and accounts are preserved.
+
 ## 1.4.314-2
 
 - Include additional license notices for the Node.js base image and bundled npm dependencies.

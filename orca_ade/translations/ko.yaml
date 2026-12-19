@@ -16,7 +16,7 @@ configuration:
     description: 시작할 때 링크를 표시하는 경우 켜면 휴대폰용 QR 코드가, 끄면 데스크톱용 링크가 표시됩니다.
   install_agents:
     name: 에이전트 CLI
-    description: 첫 시작 시 /data에 설치되는 에이전트 CLI입니다. opencode/pi는 DeepSeek를 기본 지원하고 claude/codex는 Orca의 관리 로그인을 활성화합니다. dsh는 실험적 DeepSeek Harness입니다.
+    description: 시작할 때마다 선택한 CLI를 설치하고 Orca에서 활성화합니다. 선택 해제한 에이전트는 새 작업 공간을 만들 때 표시되지 않습니다. 파일과 계정은 유지됩니다.
   deepseek_api_key:
     name: DeepSeek API 키
     description: DEEPSEEK_API_KEY로 내보내집니다(헤드리스 모드에서 자체 자격 증명 저장소를 무시하는 DeepSeek Harness에 필요). 앱 구성에 저장되어 백업에 포함됩니다.

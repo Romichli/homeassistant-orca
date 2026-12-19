@@ -16,7 +16,7 @@ configuration:
     description: Kun linkki näytetään käynnistyessä, ota käyttöön saadaksesi QR-koodin puhelimeen tai poista käytöstä saadaksesi linkin tietokoneelle.
   install_agents:
     name: Agenttien CLI:t
-    description: Agenttien CLI:t, jotka asennetaan /data-kansioon ensimmäisellä käynnistyksellä. opencode/pi käyttävät DeepSeekiä natiivisti; claude/codex mahdollistavat Orcan hallitun kirjautumisen; dsh on kokeellinen DeepSeek Harness.
+    description: Sovellus asentaa valitut komentorivityökalut ja ottaa ne käyttöön Orcassa joka käynnistyksellä. Valitsemattomat agentit piilotetaan uutta työtilaa luotaessa. Tiedostot ja tilit säilyvät.
   deepseek_api_key:
     name: DeepSeek API-avain
     description: Viedään ympäristöön nimellä DEEPSEEK_API_KEY (tarvitaan DeepSeek Harnessille, joka headless-tilassa ohittaa oman tunnusvarastonsa). Tallennetaan kokoonpanoon ja sisältyy varmuuskopioihin.

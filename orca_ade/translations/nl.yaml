@@ -16,7 +16,7 @@ configuration:
     description: Zet dit aan voor een QR-code voor je telefoon of uit voor een desktoplink. Dit werkt alleen als de app bij het opstarten een koppellink toont.
   install_agents:
     name: Agent-CLI's
-    description: Agent-CLI's die bij de eerste start in /data worden geïnstalleerd. opencode/pi gebruiken DeepSeek native; claude/codex maken Orca's beheerde login mogelijk; dsh is de experimentele DeepSeek Harness.
+    description: Bij elke start installeert de app de gekozen CLI’s en schakelt ze in voor Orca. Niet-geselecteerde agents verdwijnen uit de lijst voor nieuwe workspaces. Bestanden en accounts blijven bewaard.
   deepseek_api_key:
     name: DeepSeek API-key
     description: Wordt DEEPSEEK_API_KEY voor agents die Orca start (nodig voor DeepSeek Harness, die headless eigen credentials negeert). Staat in de app-configuratie en dus in backups.

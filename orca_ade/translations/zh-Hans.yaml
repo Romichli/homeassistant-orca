@@ -16,7 +16,7 @@ configuration:
     description: 如果启动时显示配对链接，开启此项可获取手机二维码，关闭则获取桌面端链接。
   install_agents:
     name: 代理 CLI
-    description: 首次启动时安装到 /data 的代理 CLI。opencode/pi 原生支持 DeepSeek；claude/codex 启用 Orca 的托管登录；dsh 为实验性 DeepSeek Harness。
+    description: 每次启动时，应用都会安装选中的 CLI 并在 Orca 中启用它们。新建工作区时会隐藏未选中的智能体，文件和账号会保留。
   deepseek_api_key:
     name: DeepSeek API 密钥
     description: 导出为 DEEPSEEK_API_KEY（DeepSeek Harness 在无头模式下会忽略自身凭据存储，因此需要它）。保存在应用配置中，因此会包含在备份里。

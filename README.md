@@ -81,6 +81,7 @@ before installing or rebuilding. Keep that change out of the repository.
 
 1. In **Configuration**, select the agents you trust. New installs offer
    OpenCode, Pi and Codex by default. You can start with one agent.
+   Restart the app after changing **Agent CLIs** to update the choices for new workspaces.
 2. Leave **Show pairing link at startup** on. For a phone, keep **Mobile
    pairing** on. For desktop, turn **Mobile pairing** off. Save the settings.
 3. Start the app and open **Log** privately. The app verifies the Orca

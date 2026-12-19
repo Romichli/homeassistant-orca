@@ -73,7 +73,7 @@ ensure_shell_path
 # 3) DeepSeek options. Keep startup settings separate from agent credentials.
 set_agent_var() {
   case "$1" in
-    HOME|PATH|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
+    HOME|PATH|AGENTS|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
       warn "ignoring reserved environment variable $1"
       return ;;
   esac
@@ -121,7 +121,7 @@ unset DS_KEY DS_URL
 export HASS_SERVER="http://supervisor/core"
 export HASS_TOKEN="${SUPERVISOR_TOKEN:-}"
 
-if [ -x "$NPM_CONFIG_PREFIX/bin/dsh" ] && [ -z "${DEEPSEEK_API_KEY:-}" ]; then
+if [[ " ${AGENTS[*]} " == *" dsh "* ]] && [ -x "$NPM_CONFIG_PREFIX/bin/dsh" ] && [ -z "${DEEPSEEK_API_KEY:-}" ]; then
   log "NOTE: dsh is installed but DEEPSEEK_API_KEY is missing (set deepseek_api_key or env_vars)."
 fi
 
@@ -278,6 +278,10 @@ if [ "$SHOW_PAIRING_ON_START" = false ]; then ARGS+=(--no-pairing); fi
 ARGS+=(--refuse-public)
 export PATH="$AGENT_PATH"
 log "Orca starting on 0.0.0.0:${PORT}"
+# Wait for the local API in parallel. Only an explicit list controls launchers.
+if jq -e '.install_agents | type == "array"' "$OPTIONS_FILE" >/dev/null; then
+  env -i HOME="$HOME" /usr/bin/python3 -I "$HA_BASE/scripts/sync_agents.py" "$$" "${AGENTS[@]}" &
+fi
 if [ -d "${ORCA_SERVER}.previous" ]; then
   exec /usr/bin/python3 -I "$HA_BASE/scripts/start_orca.py" "$ORCA_SERVER" "$PORT" "${ARGS[@]}"
 fi

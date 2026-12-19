@@ -79,7 +79,7 @@ configuration. Agents still have [administrator access](#security).
 | `pairing_address` | `auto` | Use a host IPv4 address from Supervisor, preferring the primary interface. If unavailable, the server starts without a link. Set a reachable LAN or Tailscale IP manually. |
 | `show_pairing_on_start` | `true` | Create a pairing link in the startup log. Turn off after pairing to start with `--no-pairing` and skip address detection. |
 | `mobile_pairing` | `true` | Choose a phone QR code and link (on) or a desktop link (off) when startup pairing is enabled. |
-| `install_agents` | `[opencode, pi, codex]` | Agent CLIs managed in `/data`. Add `claude` for Claude Code or `dsh` for DeepSeek Harness (preview). |
+| `install_agents` | `[opencode, pi, codex]` | Agent CLIs to install and enable in Orca. Add `claude` for Claude Code or `dsh` for DeepSeek Harness (preview). |
 | `git_snapshot` | `false` | Commit changes in `/homeassistant` at app startup. Review files for embedded secrets first. |
 | `env_vars` | `[]` | Extra environment variables for daemon and agents (e.g. `ANTHROPIC_API_KEY`, `GH_TOKEN`). Only names are logged. |
 | `deepseek_api_key` | — | Exported as `DEEPSEEK_API_KEY` (needed by `dsh` headless, also picked up by OpenCode/Pi). |
@@ -182,9 +182,17 @@ logs a warning. Keep older backups private as they may contain credentials.
 
 ## Agents and DeepSeek
 
-Choose agents in `install_agents`. Removing one from the selection stops
-managed installs and leaves existing files in place. Failed installs retry
-on the next start. See `/data/orca/.cache/orca-install/` for private logs.
+Choose **Agent CLIs** (`install_agents`), save and restart the app. At each
+start the app enables the selected launchers and disables the other launchers
+from this list in the active Orca profile. This overrides manual changes to
+these switches in Orca. Claude Agent Teams follows Claude Code. An empty
+list disables all six launchers. Other agents keep their Orca settings.
+
+Wait for `Orca agent selection verified` in the app log, then reopen the
+new workspace dialog. The selection applies to new sessions. Deselecting
+an agent stops managed installs and keeps files, sign-ins and terminal
+commands available. Failed installs retry on the next start. See
+`/data/orca/.cache/orca-install/` for private logs.
 
 Use `env_vars` for agent settings. These take precedence over a private
 `/data/orca/agent.env` file (mode 600, one `KEY=VALUE` per line). Dedicated

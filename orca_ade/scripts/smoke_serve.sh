@@ -53,6 +53,7 @@ PID=$!
 for _ in $(seq 1 120); do
   kill -0 "$PID" 2>/dev/null || break
   if grep -q "Orca server ready" "$LOG" &&
+      grep -q "Orca agent selection verified" "$LOG" &&
       timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/6768' 2>/dev/null; then
     # Orca can still listen when it has fallen back to in-process terminals.
     if ! grep -Eq 'Terminal daemon: live.*PTY self-test passed' "$LOG"; then
@@ -82,5 +83,5 @@ for _ in $(seq 1 120); do
   sleep 2
 done
 # Orca logs can contain pairing credentials, even when startup fails.
-echo "Orca startup or TCP check failed. Server output withheld to protect pairing credentials." >&2
+echo "Orca startup, agent selection or TCP check failed. Server output withheld to protect pairing credentials." >&2
 exit 1

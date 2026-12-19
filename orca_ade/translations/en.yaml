@@ -22,10 +22,7 @@ configuration:
     description: When startup pairing is enabled, turn this on for a phone QR code or off for a desktop link.
   install_agents:
     name: Agent CLIs
-    description: >-
-      Agent CLIs installed into /data on first start. opencode/pi use DeepSeek
-      natively; claude/codex enable Orca's managed account sign-in. dsh is the
-      experimental DeepSeek Harness (dev preview).
+    description: At each start the app installs and enables the selected CLIs in Orca. Deselected agents disappear from new workspace choices. Files and accounts are kept.
   deepseek_api_key:
     name: DeepSeek API key
     description: >-

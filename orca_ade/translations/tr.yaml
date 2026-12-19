@@ -16,7 +16,7 @@ configuration:
     description: Başlangıçta bağlantı gösteriliyorsa telefon için QR kodu almak üzere açın veya bilgisayar bağlantısı için kapatın.
   install_agents:
     name: Ajan CLI'ları
-    description: İlk başlatmada /data içine kurulan ajan CLI'ları. opencode/pi DeepSeek'i yerel olarak kullanır; claude/codex Orca'nın yönetilen oturum açmasını etkinleştirir; dsh deneysel DeepSeek Harness'tır.
+    description: Uygulama her başlatıldığında seçili CLI araçlarını kurar ve Orca’da etkinleştirir. Yeni çalışma alanı oluştururken seçilmeyen ajanlar gizlenir. Dosyalar ve hesaplar korunur.
   deepseek_api_key:
     name: DeepSeek API anahtarı
     description: DEEPSEEK_API_KEY olarak dışa aktarılır (headless modda kendi kimlik deposunu yok sayan DeepSeek Harness için gerekli). Uygulama yapılandırmasında saklanır, yedeklere dahildir.
