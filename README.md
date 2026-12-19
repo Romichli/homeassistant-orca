@@ -4,7 +4,7 @@
 
 [![Validate](https://github.com/rboeters/homeassistant-orca/actions/workflows/validate.yaml/badge.svg?branch=main)](https://github.com/rboeters/homeassistant-orca/actions/workflows/validate.yaml)
 [![App version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Frboeters%2Fhomeassistant-orca%2Fmain%2Forca_ade%2Fconfig.yaml&query=%24.version&label=App&color=blue)](orca_ade/CHANGELOG.md)
-[![Orca version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Frboeters%2Fhomeassistant-orca%2Fmain%2Forca_ade%2Forca-checksums.json&query=%24.version&label=Orca&color=4c6ef5)](orca_ade/orca-checksums.json)
+[![Orca version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Frboeters%2Fhomeassistant-orca%2Fmain%2Forca_ade%2Forca-checksums.json&query=%24.version&label=Orca&color=4c6ef5)](https://github.com/stablyai/orca/releases)
 [![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-success)](#install)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
