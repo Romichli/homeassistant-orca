@@ -1,6 +1,9 @@
 name: Auto-update upstream
 
 on:
+  push:
+    branches: [main]
+    paths: [.github/orca-version]
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -25,7 +28,7 @@ jobs:
       checksums: ${{ steps.v.outputs.checksums }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Check latest stable Orca release
+      - name: Verify the selected Orca release and its checksums
         id: v
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

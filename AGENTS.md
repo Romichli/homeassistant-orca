@@ -21,9 +21,10 @@ log messages, workflow strings and new changelog entries must be **English**.
 | `scripts/smoke_agents.sh` | Installs and checks all five agent CLIs in a disposable amd64 container |
 | `scripts/smoke_npm_policy.sh` | Verifies that npm blocks unreviewed dependency scripts offline |
 | `orca_ade/translations/*.yaml` | 21 UI locales; every file must have the same keys as `config.yaml` `schema` |
-| `scripts/update_upstream.py` | Daily Orca/npm version check and `--apply` bump helper |
+| `renovate.json` | Dependency updates, including the proposed Orca tag in `.github/orca-version` |
+| `scripts/update_upstream.py` | Verify the selected Orca release and stage tested pins with `--apply` |
 | `.github/workflows/` | `validate.yaml` and `auto-update.yaml` share read-only `build.yaml`. GHCR publishing requires production approval via `publish-image.yaml` |
-| `VERSIONS.md` | Pinned Orca version + latest agent CLI versions (generated) |
+| `VERSIONS.md` | Pinned Orca version and agent CLI versions matching the installer |
 
 ## Invariants (enforced by CI — do not break)
 
@@ -111,13 +112,14 @@ docker run --rm -i --entrypoint bash orca-ade-dev -s < scripts/smoke_agents.sh
   → `run.sh` (read with `opt`/`opt_raw`/`opt_bool`, never log secrets) → docs
   (`README.md`, `orca_ade/DOCS.md`).
 - **New agent CLI**: add to `install_agents` list in `config.yaml`, add
-  a pinned spec and script policy in `orca_ade/scripts/install-agents.sh`, document it.
+  a pinned spec and script policy in `orca_ade/scripts/install-agents.sh`, then
+  update `VERSIONS.md`, the license inventory and documentation.
 - **App-only release**: increase the revision in `config.yaml` (e.g.
   1.4.313-1 → 1.4.313-2) and update the app changelog. The README badges
   read the version fields from the manifest and archive pins on main.
-- **Orca version bump**: prepared for manual approval by `auto-update.yaml`; manually
-  requires `scripts/update_upstream.py --apply` (updates `config.yaml`,
-  Dockerfile ARG, `orca-checksums.json`, `VERSIONS.md` and changelog).
+- **Orca version bump**: review Renovate's `.github/orca-version` target.
+  After merge, `auto-update.yaml` verifies and tests that tag before staging
+  the Dockerfile, manifest, archive pins, version table and changelog for approval.
 
 ## Security expectations
 

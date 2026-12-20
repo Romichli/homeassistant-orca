@@ -97,6 +97,14 @@ esac
         self.files[1]["id"] = 999
         self.check(False)
 
+    def test_target_merge_only_prepares_from_main(self):
+        self.meta["event"] = "push"
+        self.check()
+        self.meta["head_branch"] = "renovate/stablyai-orca"
+        self.check(False)
+        self.meta.update(event="pull_request", head_branch="main")
+        self.check(False)
+
     def test_app_revision_push_and_rejected_inputs(self):
         self.meta.update(path=".github/workflows/prepare-image.yaml", event="push",
                          head_branch="release-candidate/1.2.3-1", head_sha=self.sha)

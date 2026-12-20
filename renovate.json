@@ -1,0 +1,66 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["helpers:pinGitHubActionDigests"],
+  "enabledManagers": ["github-actions", "dockerfile", "custom.regex"],
+  "dependencyDashboard": {"enabled": true},
+  "automerge": false,
+  "timezone": "Etc/UTC",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github\\/orca-version$/"],
+      "matchStrings": ["^(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\\n?$"],
+      "depNameTemplate": "stablyai/orca",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^orca_ade\\/scripts\\/install-agents\\.sh$/",
+        "/^orca_ade\\/licenses\\/README\\.md$/",
+        "/^VERSIONS\\.md$/"
+      ],
+      "matchStrings": [
+        "(?:spec=|\\n    )(?<depName>@?[a-z0-9/-]+)@(?<currentValue>[0-9][a-z0-9.-]*)",
+        "\\| \\[(?<depName>@?[a-z0-9/-]+)\\]\\(https://[^)]+\\) \\| (?<currentValue>[0-9][a-z0-9.-]*) \\|",
+        "\\| [a-z]+ \\| `(?<depName>@?[a-z0-9/-]+)` \\| `(?<currentValue>[0-9][a-z0-9.-]*)` \\|"
+      ],
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^orca_ade\\/Dockerfile$/"],
+      "matchStrings": ["HA_VERSION=(?<currentValue>[0-9.]+); HA_SHA=(?<currentDigest>[a-f0-9]{64})"],
+      "depNameTemplate": "home-assistant/cli",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchPackageNames": ["stablyai/orca"],
+      "allowedVersions": "/^v[0-9]+\\.[0-9]+\\.[0-9]+$/",
+      "ignoreUnstable": true,
+      "separateMajorMinor": false,
+      "prPriority": 10,
+      "prBodyNotes": ["Merging this target starts candidate preparation. Production approval is still required."]
+    },
+    {
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "agents and Pi extensions",
+      "schedule": ["* * * * 1"]
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "pinDigests": true
+    },
+    {
+      "matchPackageNames": ["home-assistant/cli"],
+      "groupName": "Home Assistant CLI",
+      "prBodyNotes": ["Verify both binary hashes and review the CLI module inventory in orca_ade/licenses/README.md before merging."]
+    }
+  ]
+}

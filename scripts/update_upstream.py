@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check upstream without writing files, or apply a strictly newer release."""
+"""Verify the Renovate target or apply the tested Orca release."""
 import argparse
 import json
 import os
@@ -17,13 +17,7 @@ VERSIONS = REPO / "VERSIONS.md"
 CHANGELOG = REPO / "orca_ade" / "CHANGELOG.md"
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = rf"{NUMBER}\.{NUMBER}\.{NUMBER}"
-PKGS = {
-    "opencode": "opencode-ai",
-    "pi": "@earendil-works/pi-coding-agent",
-    "claude": "@anthropic-ai/claude-code",
-    "codex": "@openai/codex",
-    "dsh": "@deepseek-ai/dsh",
-}
+TARGET = REPO / ".github" / "orca-version"
 
 
 def get(url: str) -> dict:
@@ -98,24 +92,9 @@ def pins() -> tuple[str, str]:
     return current, app
 
 
-def npm_latest(pkg: str, previous: str) -> str:
-    try:
-        version = get("https://registry.npmjs.org/" + pkg.replace("/", "%2F") + "/latest")["version"]
-        if re.fullmatch(VERSION + r"(?:[-+][0-9A-Za-z.+-]+)?", version):
-            return version
-    except (OSError, ValueError, TypeError, KeyError):
-        pass
-    print(f"Could not refresh {pkg}, retaining previous version", file=sys.stderr)
-    return previous
-
-
 def apply(current: str, app: str, latest: str, checksums: dict[str, str]) -> None:
     new = f"{latest}-1"
     versions = VERSIONS.read_text().replace(f"`stablyai/orca` | `{current}`", f"`stablyai/orca` | `{latest}`")
-    for name, pkg in PKGS.items():
-        prefix = f"| {name} | `{pkg}` | "
-        old = single("^" + re.escape(prefix) + r"`([^`]+)` \|$", versions)
-        versions = versions.replace(prefix + f"`{old}`", prefix + f"`{npm_latest(pkg, old)}`")
     notes = CHANGELOG.read_text()
     if not notes.startswith("# Changelog\n") or f"\n## {new}\n" in notes:
         sys.exit("Invalid changelog or duplicate release")
@@ -139,19 +118,18 @@ def main() -> None:
     if args.expected_checksums is not None and not args.apply:
         parser.error("--expected-checksums requires --apply")
     current, app = pins()
+    tag = TARGET.read_text().removesuffix("\n")
+    if not re.fullmatch("v" + VERSION, tag):
+        sys.exit("Expected a stable Orca release tag in .github/orca-version")
+    latest = tag.removeprefix("v")
+    if tuple(map(int, latest.split("."))) < tuple(map(int, current.split("."))):
+        sys.exit("Refusing to downgrade the Orca release")
     if args.verify:
         print(f"version={app}\norca={current}")
         return
-    latest = os.environ.get("NEW_ORCA")
-    if latest is None:
-        latest = get("https://api.github.com/repos/stablyai/orca/releases/latest").get("tag_name")
-    if not isinstance(latest, str) or not re.fullmatch("v?" + VERSION, latest):
-        sys.exit("Expected a stable Orca release tag")
-    latest = latest.removeprefix("v")
-    update = tuple(map(int, latest.split("."))) > tuple(map(int, current.split(".")))
-    if not update:
+    if latest == current:
         if args.apply:
-            sys.exit("Refusing to downgrade or reset the current app revision")
+            sys.exit("Refusing to reset the current app revision")
         print(f"current={current}\nlatest={latest}\nupdate=false")
         return
     checksums = upstream_checksums(latest)

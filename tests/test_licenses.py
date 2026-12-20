@@ -22,7 +22,12 @@ class Licenses(unittest.TestCase):
 
     def test_cli_release_has_reviewed_notices(self):
         docker = (APP / "Dockerfile").read_text()
-        version = re.search(r"home-assistant/cli/releases/download/([^/]+)/", docker)[1]
+        pins = re.findall(r"HA_ARCH=(\w+); +HA_VERSION=([0-9.]+); HA_SHA=([0-9a-f]{64}) ", docker)
+        self.assertCountEqual([arch for arch, _, _ in pins], ["amd64", "aarch64"])
+        version = pins[0][1]
+        self.assertEqual(pins[1][1], version)
+        self.assertNotEqual(pins[0][2], pins[1][2])
+        self.assertIn("home-assistant/cli/releases/download/${HA_VERSION}/ha_${HA_ARCH}", docker)
         self.assertIn(f"Home Assistant CLI {version}]", INDEX)
         self.assertIn("Copyright 2011-2016 Canonical Ltd.", (NOTICES / "yaml-NOTICE").read_text())
 

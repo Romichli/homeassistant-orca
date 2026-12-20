@@ -18,11 +18,12 @@ class Update(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         self.files = []
-        for attr in ("DOCKERFILE", "CONFIG", "CHECKSUMS", "VERSIONS", "CHANGELOG"):
+        for attr in ("DOCKERFILE", "CONFIG", "CHECKSUMS", "VERSIONS", "CHANGELOG", "TARGET"):
             original = getattr(updater, attr)
             path = Path(tmp.name) / original.name
             shutil.copyfile(original, path)
-            self.files.append(path)
+            if attr != "TARGET":
+                self.files.append(path)
             stack.enter_context(patch.object(updater, attr, path))
         self.hashes = {"version": "999.0.0", "x64": "a" * 64, "arm64": "b" * 64}
         self.release = {"tag_name": "v999.0.0", "assets": []}
@@ -36,8 +37,6 @@ class Update(unittest.TestCase):
         self.current, self.app = updater.pins()
 
     def metadata(self, url):
-        if url.startswith("https://registry.npmjs.org/"):
-            raise OSError("offline")
         self.assertEqual(url, "https://api.github.com/repos/stablyai/orca/releases/tags/v999.0.0")
         return self.release
 
@@ -46,7 +45,8 @@ class Update(unittest.TestCase):
         return BytesIO(self.sums.encode())
 
     def run_update(self, candidate, *args):
-        with patch.dict("os.environ", NEW_ORCA=candidate), patch("sys.argv", ["update", *args]):
+        updater.TARGET.write_text(candidate + "\n")
+        with patch("sys.argv", ["update", *args]):
             updater.main()
 
     def test_reject_missing_duplicate_or_tagged_image(self):
@@ -61,14 +61,14 @@ class Update(unittest.TestCase):
         before = [file.read_bytes() for file in self.files]
         output = StringIO()
         with redirect_stdout(output):
-            self.run_update("999.0.0")
+            self.run_update("v999.0.0")
         fields = dict(line.split("=", 1) for line in output.getvalue().splitlines())
         self.assertEqual(json.loads(fields["checksums"]), self.hashes)
         self.assertEqual(before, [file.read_bytes() for file in self.files])
 
     def test_local_verification_and_unchanged_release_skip_downloads(self):
-        self.run_update(self.current, "--verify")
-        self.run_update(self.current)
+        self.run_update("v" + self.current, "--verify")
+        self.run_update("v" + self.current)
         self.get.assert_not_called()
         self.download.assert_not_called()
 
@@ -91,31 +91,44 @@ class Update(unittest.TestCase):
                     original.replace("a" * 64, "e" * 64), original.replace("a" * 64, "abc")):
             self.sums = bad
             with self.subTest(bad=bad), self.assertRaises(SystemExit):
-                self.run_update("999.0.0", "--apply")
+                self.run_update("v999.0.0", "--apply")
         self.sums = original
         assets = self.release["assets"]
         for bad in (assets[:1], assets * 2, [assets[0], {**assets[1], "digest": None}]):
             self.release["assets"] = bad
             with self.subTest(bad=bad), self.assertRaises(SystemExit):
-                self.run_update("999.0.0", "--apply")
+                self.run_update("v999.0.0", "--apply")
         self.assertEqual(before, [file.read_bytes() for file in self.files])
 
     def test_changed_hashes_after_smoke_never_reach_the_commit(self):
         before = [file.read_bytes() for file in self.files]
         tested = json.dumps({**self.hashes, "arm64": "c" * 64})
         with self.assertRaisesRegex(SystemExit, "changed after"):
-            self.run_update("999.0.0", "--apply", "--expected-checksums", tested)
+            self.run_update("v999.0.0", "--apply", "--expected-checksums", tested)
         self.assertEqual(before, [file.read_bytes() for file in self.files])
 
     def test_invalid_or_older_version_cannot_reset_revision(self):
         before = [file.read_bytes() for file in self.files]
-        for tag in ("", "0.0.1", self.current, "999.0.0-rc.1", "999.0.0\nupdate=true", "v999.00.0"):
+        for tag in ("", "v0.0.1", "v" + self.current, "999.0.0", "v999.0.0-rc.1", "v999.0.0\nupdate=true", "v999.00.0"):
             with self.subTest(tag=tag), self.assertRaises(SystemExit):
                 self.run_update(tag, "--apply")
         self.get.assert_not_called()
         self.assertEqual(before, [file.read_bytes() for file in self.files])
 
-    def test_bump_with_npm_offline(self):
+    def test_target_must_be_a_stable_published_release(self):
+        for bad in ({"draft": True}, {"prerelease": True}, {"tag_name": "v999.0.1"}):
+            with self.subTest(bad=bad), patch.dict(self.release, bad), self.assertRaises(SystemExit):
+                self.run_update("v999.0.0")
+        self.download.assert_not_called()
+
+    def test_offline_verification_checks_the_target_before_merge(self):
+        for bad in ("v0.0.1", "v999.0.0-beta", "v999.0.0\n", "latest"):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                self.run_update(bad, "--verify")
+        self.run_update("v999.0.0", "--verify")
+        self.get.assert_not_called()
+
+    def test_bump_preserves_agent_pins(self):
         old_rows = updater.VERSIONS.read_text().splitlines()[-5:]
         self.run_update("v999.0.0", "--apply", "--expected-checksums", json.dumps(self.hashes))
         self.assertEqual(json.loads(updater.CHECKSUMS.read_text()), self.hashes)
