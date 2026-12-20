@@ -43,20 +43,46 @@ Keep the branch unchanged throughout testing and approval. Land workflow
 changes on main first. The approval workflow rejects a candidate with
 different workflow files.
 
+## Dependency updates
+
+Enable the [Renovate GitHub App](https://github.com/apps/renovate) for this
+repository. It reads [renovate.json](renovate.json) on the default branch.
+Check its Dependency Dashboard for pending proposals and errors. The hosted
+app controls scan frequency. No additional repository secret is required.
+Renovate opens pull requests with automerge disabled.
+
+- Review agent and Pi extension minor and patch updates together on Mondays
+  (UTC). Major versions are separate. Check npm install scripts and license
+  changes. The installer, license inventory and agent rows in
+  [VERSIONS.md](VERSIONS.md) must agree.
+- Review both Home Assistant CLI binary digests against the upstream release.
+  Update the [reviewed module inventory](orca_ade/licenses/README.md) and
+  notices in the same PR. The license check blocks unreviewed CLI versions.
+- Review Node image digest changes and GitHub Actions commit pins. Keep
+  action version comments. Land workflow updates before preparing a release.
+
+Changes to the image or installer ship with the next approved release.
+For a separate release use the app-only revision procedure above.
+
 ## Automated upstream releases
 
-The [updater](.github/workflows/auto-update.yaml) checks for newer stable
-Orca releases at 05:17 UTC. It verifies upstream checksums, runs smoke tests
+Renovate tracks stable GitHub releases of `stablyai/orca` in
+[.github/orca-version](.github/orca-version). Review the proposed `vX.Y.Z`
+tag. Merging this target into `main` starts [preparation](.github/workflows/auto-update.yaml).
+The catalog and Dockerfile still identify the published version. The daily
+05:17 UTC run retries the selected target and skips a successful preparation
+for the same version and base for six days. A manual run on `main` can
+prepare it again sooner. None of these runs selects a newer tag.
+
+Preparation verifies the exact release and its checksums, runs smoke tests
 on both native architectures, then checks the pins again and stages revision
 `-1` on `orca-ci/<version>/<run>-<attempt>`. The shared build tests the staged
 commit and collects the sealed images and corresponding sources. The run
-summary lists the candidate branch, commit and review hash. The daily job
-skips a successful preparation for the same version and base for six days.
-A manual run on `main` can prepare a fresh candidate sooner.
+summary lists the candidate branch, commit and review hash.
 
-**Publication always needs a separate manual approval.** Scheduled jobs
-cannot log in to GHCR or publish the app. A successful preparation leaves
-the app catalog, production images, release tags and GitHub Releases alone.
+**Publication always needs a separate manual approval.** Preparation has
+no package write access. Only the approved publisher advances the catalog,
+production images, release tags and GitHub Releases.
 
 ## Image distribution review
 

@@ -117,4 +117,5 @@ before enabling Claude Code. This project is independent of Stably AI,
 the Open Home Foundation and the agent vendors.
 
 The badges track validation and the app and Orca versions on `main`.
-See [development and releases](RELEASING.md) and [upstream versions](VERSIONS.md).
+Renovate proposes [dependency updates](RELEASING.md#dependency-updates).
+See [release approval](RELEASING.md#automated-upstream-releases) and [pinned versions](VERSIONS.md).

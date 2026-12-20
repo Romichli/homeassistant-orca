@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The scheduled run starts at main, then builds its single child commit.
+# An automatic preparation starts at main, then builds its single child commit.
 set -euo pipefail
 candidate="${CANDIDATE_SHA:-$GITHUB_SHA}"
 branch="${CANDIDATE_BRANCH:-$GITHUB_REF_NAME}"
@@ -21,7 +21,7 @@ case "$branch" in
     test "$(git show -s --format=%P "$candidate")" = "$(git rev-parse origin/main)"
     jq -e --arg base "$(git rev-parse origin/main)" '
       .head_branch == "main" and .head_sha == $base and .path == ".github/workflows/auto-update.yaml"
-      and (.event == "schedule" or .event == "workflow_dispatch")' "$run"
+      and (.event == "push" or .event == "schedule" or .event == "workflow_dispatch")' "$run"
     ;;
   release-candidate/*)
     jq -e --arg sha "$candidate" --arg branch "$branch" '
