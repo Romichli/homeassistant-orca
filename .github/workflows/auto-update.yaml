@@ -27,7 +27,7 @@ jobs:
       update: ${{ steps.pending.outputs.prepare }}
       checksums: ${{ steps.v.outputs.checksums }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify the selected Orca release and its checksums
         id: v
         env:
@@ -66,7 +66,7 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build and start the candidate through the app entrypoint
         env:
@@ -92,7 +92,7 @@ jobs:
       release_ref: ${{ steps.rc.outputs.sha }}
       branch: ${{ steps.rc.outputs.branch }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Stage the tested version on a temporary branch
         id: rc
         env:
