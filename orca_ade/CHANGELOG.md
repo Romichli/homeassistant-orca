@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.316-1
+
+- Update to [Orca 1.4.316](https://github.com/stablyai/orca/releases/tag/v1.4.316).
+
 ## 1.4.314-3
 
 - Apply the Agent CLIs selection to new Orca workspaces and sessions at each app start. Deselecting Claude Code also hides Claude Agent Teams. Installed files and accounts are preserved.

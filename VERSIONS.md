@@ -4,7 +4,7 @@ The Orca row tracks the Dockerfile. Agent versions match the installer pins in t
 
 | Component | Package | Pinned |
 |---|---|---|
-| Orca server | `stablyai/orca` | `1.4.314` |
+| Orca server | `stablyai/orca` | `1.4.316` |
 | opencode | `opencode-ai` | `1.19.6` |
 | pi | `@earendil-works/pi-coding-agent` | `1.10.0` |
 | claude | `@anthropic-ai/claude-code` | `2.1.353` |
