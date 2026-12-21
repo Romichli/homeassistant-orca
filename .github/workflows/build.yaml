@@ -134,10 +134,12 @@ jobs:
       - name: Test a changed Orca target in the disposable PR build
         if: github.event_name == 'pull_request' && !inputs.prepare_image
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          changed="$(git diff --name-only "$BASE_SHA" HEAD -- .github/orca-version)"
+          # The event's base SHA can predate the base of the tested merge.
+          test "$(git rev-parse --verify HEAD^2)" = "$PR_HEAD"
+          changed="$(git diff --name-only HEAD^1 HEAD -- .github/orca-version)"
           current="$(jq -er .version orca_ade/orca-checksums.json)"
           if [[ -n "$changed" && "$(<.github/orca-version)" != "v$current" ]]; then
             python3 scripts/update_upstream.py --apply
