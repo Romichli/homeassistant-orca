@@ -25,9 +25,29 @@ def matches(source, path):
 
 
 class Renovate(unittest.TestCase):
+    def test_only_minor_and_patch_prs_can_automerge_after_checks(self):
+        self.assertFalse(CONFIG["automerge"])
+        rule, = [r for r in CONFIG["packageRules"] if r.get("automerge")]
+        self.assertCountEqual(rule["matchUpdateTypes"], ["minor", "patch"])
+        self.assertEqual(rule["automergeType"], "pr")
+        self.assertIs(rule["platformAutomerge"], False)
+        self.assertIs(rule["ignoreTests"], False)
+        self.assertEqual(rule["rebaseWhen"], "behind-base-branch")
+
+    def test_pr_builds_exercise_the_proposed_orca_version(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/build.yaml").read_text())
+        steps = workflow["jobs"]["build"]["steps"]
+        self.assertEqual(steps[0]["with"]["fetch-depth"], 2)
+        stage, = [s for s in steps if "update_upstream.py --apply" in s.get("run", "")]
+        self.assertIn("github.event_name == 'pull_request'", stage["if"])
+        self.assertIn("!inputs.prepare_image", stage["if"])
+        self.assertEqual(stage["env"]["BASE_SHA"], "${{ github.event.pull_request.base.sha }}")
+        self.assertIn('git diff --name-only "$BASE_SHA" HEAD -- .github/orca-version', stage["run"])
+        build = next(i for i, s in enumerate(steps) if "docker buildx build" in s.get("run", ""))
+        self.assertLess(steps.index(stage), build)
+
     def test_orca_proposals_only_change_the_target(self):
         target = ".github/orca-version"
-        self.assertFalse(CONFIG["automerge"])
         self.assertIn("custom.regex", CONFIG["enabledManagers"])
         manager, = [m for m in CONFIG["customManagers"] if m.get("depNameTemplate") == "stablyai/orca"]
         self.assertEqual(manager["datasourceTemplate"], "github-releases")
