@@ -40,10 +40,18 @@
   ],
   "packageRules": [
     {
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "ignoreTests": false,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
       "matchPackageNames": ["stablyai/orca"],
       "allowedVersions": "/^v[0-9]+\\.[0-9]+\\.[0-9]+$/",
       "ignoreUnstable": true,
-      "separateMajorMinor": false,
+      "separateMajorMinor": true,
       "prPriority": 10,
       "prBodyNotes": ["Merging this target starts candidate preparation. Production approval is still required."]
     },

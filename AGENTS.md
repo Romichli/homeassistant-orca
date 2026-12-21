@@ -117,7 +117,8 @@ docker run --rm -i --entrypoint bash orca-ade-dev -s < scripts/smoke_agents.sh
 - **App-only release**: increase the revision in `config.yaml` (e.g.
   1.4.313-1 → 1.4.313-2) and update the app changelog. The README badges
   read the version fields from the manifest and archive pins on main.
-- **Orca version bump**: review Renovate's `.github/orca-version` target.
+- **Orca version bump**: Renovate merges minor and patch targets in
+  `.github/orca-version` after PR checks pass. Review major upgrades manually.
   After merge, `auto-update.yaml` verifies and tests that tag before staging
   the Dockerfile, manifest, archive pins, version table and changelog for approval.
 

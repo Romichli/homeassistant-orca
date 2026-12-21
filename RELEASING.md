@@ -49,9 +49,12 @@ Enable the [Renovate GitHub App](https://github.com/apps/renovate) for this
 repository. It reads [renovate.json](renovate.json) on the default branch.
 Check its Dependency Dashboard for pending proposals and errors. The hosted
 app controls scan frequency. No additional repository secret is required.
-Renovate opens pull requests with automerge disabled.
+Renovate merges minor and patch PRs on a subsequent run once all checks
+pass. It rebases outdated branches and waits for fresh results. Renovate
+handles the merge itself, so GitHub's native auto-merge can stay disabled.
+Major upgrades, pinning and digest-only changes require a manual merge.
 
-- Review agent and Pi extension minor and patch updates together on Mondays
+- Renovate groups agent and Pi extension minor and patch updates on Mondays
   (UTC). Major versions are separate. Check npm install scripts and license
   changes. The installer, license inventory and agent rows in
   [VERSIONS.md](VERSIONS.md) must agree.
@@ -67,8 +70,10 @@ For a separate release use the app-only revision procedure above.
 ## Automated upstream releases
 
 Renovate tracks stable GitHub releases of `stablyai/orca` in
-[.github/orca-version](.github/orca-version). Review the proposed `vX.Y.Z`
-tag. Merging this target into `main` starts [preparation](.github/workflows/auto-update.yaml).
+[.github/orca-version](.github/orca-version). When a PR changes the target,
+both architecture builds verify the proposed release and apply its pins
+in the disposable checkout before building and testing the image.
+Merging the target into `main` starts [preparation](.github/workflows/auto-update.yaml).
 The catalog and Dockerfile still identify the published version. The daily
 05:17 UTC run retries the selected target and skips a successful preparation
 for the same version and base for six days. A manual run on `main` can
