@@ -24,11 +24,11 @@ for agent in "$@"; do
       policy=(--allow-scripts=opencode-ai --strict-allow-scripts) ;;
     pi) spec=@earendil-works/pi-coding-agent@1.10.0 ;;
     claude)
-      spec=@anthropic-ai/claude-code@2.1.352
+      spec=@anthropic-ai/claude-code@2.1.353
       policy=(--allow-scripts=@anthropic-ai/claude-code --strict-allow-scripts) ;;
-    codex) spec=@openai/codex@0.178.0 ;;
+    codex) spec=@openai/codex@0.179.0 ;;
     dsh)
-      spec=@deepseek-ai/dsh@0.3.0-rc.3
+      spec=@deepseek-ai/dsh@0.3.0-rc.4
       policy=("--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs" --strict-allow-scripts) ;;
     *) exit 1 ;;
   esac
@@ -53,7 +53,7 @@ if [[ " $* " == *" pi "* ]] && [ -x "$pi" ]; then
   defaults=(
     @juicesharp/rpiv-todo@2.16.0
     @juicesharp/rpiv-ask-user-question@2.16.0
-    pi-subagents@0.90.0
+    pi-subagents@0.91.0
     pi-provider-litellm@5.0.0
     pi-web-access@0.49.0
   )
