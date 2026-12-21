@@ -9,15 +9,15 @@ account, subscription, API credit or service license.
 ## In the container image
 
 The installed copy of this directory is `/usr/share/doc/orca-ade/`.
-[Home Assistant CLI 6.1.1](https://github.com/home-assistant/cli/tree/6.1.1)
+[Home Assistant CLI 6.2.0](https://github.com/home-assistant/cli/tree/6.2.0)
 is downloaded unmodified at build time. Its release root contains an
 [Apache 2.0 license](Apache-2.0). Both pinned Linux binaries report these
 Go components. The module archives were checked against the embedded module
-checksums and the release's [go.sum](https://github.com/home-assistant/cli/blob/6.1.1/go.sum).
+checksums and the release's [go.sum](https://github.com/home-assistant/cli/blob/6.2.0/go.sum).
 
 | Component | Version | License and notices |
 |---|---|---|
-| Go runtime and standard library | 1.26.11 | [Go license](Go-LICENSE) |
+| Go runtime and standard library | 1.26.12 | [Go license](Go-LICENSE) |
 | github.com/spf13/cobra | v1.10.2 | [Apache 2.0](cobra-LICENSE) |
 | github.com/spf13/pflag | v1.0.10 | [BSD terms](pflag-LICENSE) |
 | go.yaml.in/yaml/v3 | v3.0.6 | [MIT and Apache terms](yaml-LICENSE), [NOTICE](yaml-NOTICE), [Apache 2.0](Apache-2.0) |

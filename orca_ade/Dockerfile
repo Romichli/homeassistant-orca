@@ -22,8 +22,8 @@ RUN apt-get update \
 # Home Assistant CLI: pinned version + sha256 (no moving 'latest').
 RUN set -eu; \
     case "$(uname -m)" in \
-      x86_64|amd64)  HA_ARCH=amd64;   HA_VERSION=6.1.1; HA_SHA=15abe91b943025a0625e2d1cef3b38d04249e4d27dc00a315db3098c05f9533e ;; \
-      aarch64|arm64) HA_ARCH=aarch64; HA_VERSION=6.1.1; HA_SHA=750115a682e84445573461e3c6b6291fbf7076afd762361ee94a4317f4024ce5 ;; \
+      x86_64|amd64)  HA_ARCH=amd64;   HA_VERSION=6.2.0; HA_SHA=ab21ef90a4f3b1f3425a81f10555b87cb94aa6ddc00651924af02f82dd0898a6 ;; \
+      aarch64|arm64) HA_ARCH=aarch64; HA_VERSION=6.2.0; HA_SHA=3ab09aeb4d11b359759ce298133de509eeba7e8a02193256652c3e1d6934480f ;; \
       *) echo "unsupported arch $(uname -m)" >&2; exit 1 ;; \
     esac; \
     curl -fsSL --retry 3 --connect-timeout 15 --max-time 600 \
