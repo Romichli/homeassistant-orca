@@ -41,8 +41,9 @@ class Renovate(unittest.TestCase):
         stage, = [s for s in steps if "update_upstream.py --apply" in s.get("run", "")]
         self.assertIn("github.event_name == 'pull_request'", stage["if"])
         self.assertIn("!inputs.prepare_image", stage["if"])
-        self.assertEqual(stage["env"]["BASE_SHA"], "${{ github.event.pull_request.base.sha }}")
-        self.assertIn('git diff --name-only "$BASE_SHA" HEAD -- .github/orca-version', stage["run"])
+        self.assertEqual(stage["env"]["PR_HEAD"], "${{ github.event.pull_request.head.sha }}")
+        self.assertIn('git rev-parse --verify HEAD^2', stage["run"])
+        self.assertIn('git diff --name-only HEAD^1 HEAD -- .github/orca-version', stage["run"])
         build = next(i for i, s in enumerate(steps) if "docker buildx build" in s.get("run", ""))
         self.assertLess(steps.index(stage), build)
 
