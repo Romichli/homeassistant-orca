@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.319-1
+
+- Update to [Orca 1.4.319](https://github.com/stablyai/orca/releases/tag/v1.4.319).
+
 ## 1.4.318-5
 
 - Remove the DeepSeek-specific `deepseek_api_key` and `deepseek_base_url` options and the `dsh` (DeepSeek Harness) agent from the configuration. Sign in to OpenCode or Pi with their own provider login, or provide API keys through `env_vars`.
