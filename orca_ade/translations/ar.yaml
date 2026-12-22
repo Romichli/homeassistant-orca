@@ -20,12 +20,6 @@ configuration:
   install_agents:
     name: واجهات سطر أوامر الوكلاء
     description: عند كل تشغيل، يثبّت التطبيق أدوات سطر الأوامر المحددة ويفعّلها في Orca. تُخفى الوكلاء غير المحددة عند إنشاء مساحة عمل جديدة. تبقى الملفات والحسابات محفوظة.
-  deepseek_api_key:
-    name: مفتاح DeepSeek API
-    description: يُصدَّر باسم DEEPSEEK_API_KEY (مطلوب لـ DeepSeek Harness الذي يتجاهل مخزن بيانات الاعتماد الخاص به في الوضع بلا واجهة). يُحفظ في إعداد التطبيق لذا يظهر في النسخ الاحتياطية.
-  deepseek_base_url:
-    name: عنوان URL الأساسي لـ DeepSeek
-    description: عنوان URL أساسي اختياري متوافق مع OpenAI (مثل وكيل وسيط). يُصدَّر باسم DEEPSEEK_BASE_URL.
   terminal_memory_max:
     name: حد ذاكرة الطرفية
     description: حد اختياري لكل طرفية مثل 16G. يتطلب systemd/cgroup v2 ولا يعمل عادة داخل حاوية.

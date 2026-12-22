@@ -20,12 +20,6 @@ configuration:
   install_agents:
     name: Ajan CLI'ları
     description: Uygulama her başlatıldığında seçili CLI araçlarını kurar ve Orca’da etkinleştirir. Yeni çalışma alanı oluştururken seçilmeyen ajanlar gizlenir. Dosyalar ve hesaplar korunur.
-  deepseek_api_key:
-    name: DeepSeek API anahtarı
-    description: DEEPSEEK_API_KEY olarak dışa aktarılır (headless modda kendi kimlik deposunu yok sayan DeepSeek Harness için gerekli). Uygulama yapılandırmasında saklanır, yedeklere dahildir.
-  deepseek_base_url:
-    name: DeepSeek temel URL
-    description: İsteğe bağlı OpenAI uyumlu temel URL (ör. vekil sunucu). DEEPSEEK_BASE_URL olarak dışa aktarılır.
   terminal_memory_max:
     name: Terminal bellek sınırı
     description: Terminal başına isteğe bağlı sınır, ör. 16G. systemd/cgroup v2 gerektirir ve kapsayıcıda genellikle çalışmaz.

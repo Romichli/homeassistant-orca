@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.318-5
+
+- Remove the DeepSeek-specific `deepseek_api_key` and `deepseek_base_url` options and the `dsh` (DeepSeek Harness) agent from the configuration. Sign in to OpenCode or Pi with their own provider login, or provide API keys through `env_vars`.
+
 ## 1.4.318-4
 
 - Stream an Orca browser tab to a paired phone while your desktop is off. Enable **Orca browser (experimental)** in the app configuration and restart to download the verified browser package. The option is off by default.

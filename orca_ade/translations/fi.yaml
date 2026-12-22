@@ -20,12 +20,6 @@ configuration:
   install_agents:
     name: Agenttien CLI:t
     description: Sovellus asentaa valitut komentorivityökalut ja ottaa ne käyttöön Orcassa joka käynnistyksellä. Valitsemattomat agentit piilotetaan uutta työtilaa luotaessa. Tiedostot ja tilit säilyvät.
-  deepseek_api_key:
-    name: DeepSeek API-avain
-    description: Viedään ympäristöön nimellä DEEPSEEK_API_KEY (tarvitaan DeepSeek Harnessille, joka headless-tilassa ohittaa oman tunnusvarastonsa). Tallennetaan kokoonpanoon ja sisältyy varmuuskopioihin.
-  deepseek_base_url:
-    name: DeepSeek perus-URL
-    description: Valinnainen OpenAI-yhteensopiva perus-URL (esim. välityspalvelin). Viedään nimellä DEEPSEEK_BASE_URL.
   terminal_memory_max:
     name: Päätteen muistiraja
     description: Valinnainen raja päätettä kohti, esim. 16G. Vaatii systemd/cgroup v2:n eikä yleensä toimi kontissa.

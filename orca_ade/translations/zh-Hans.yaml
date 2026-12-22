@@ -20,12 +20,6 @@ configuration:
   install_agents:
     name: 代理 CLI
     description: 每次启动时，应用都会安装选中的 CLI 并在 Orca 中启用它们。新建工作区时会隐藏未选中的智能体，文件和账号会保留。
-  deepseek_api_key:
-    name: DeepSeek API 密钥
-    description: 导出为 DEEPSEEK_API_KEY（DeepSeek Harness 在无头模式下会忽略自身凭据存储，因此需要它）。保存在应用配置中，因此会包含在备份里。
-  deepseek_base_url:
-    name: DeepSeek 基础 URL
-    description: 可选的 OpenAI 兼容基础 URL（例如代理）。导出为 DEEPSEEK_BASE_URL。
   terminal_memory_max:
     name: 终端内存上限
     description: 可选的每终端内存上限，例如 16G。需要 systemd/cgroup v2，在容器中通常无效。

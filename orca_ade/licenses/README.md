@@ -91,7 +91,6 @@ transitive dependency, native binary or hosted service.
 | [@earendil-works/pi-coding-agent](https://github.com/earendil-works/pi) | 1.10.0 | MIT |
 | [@anthropic-ai/claude-code](https://code.claude.com/docs/en/legal-and-compliance) | 2.1.353 | Anthropic terms, all rights reserved |
 | [@openai/codex](https://github.com/openai/codex/blob/main/LICENSE) | 0.179.0 | Apache-2.0 |
-| [@deepseek-ai/dsh](https://github.com/deepseek-ai/deepseek-harness) | 0.3.0-rc.4 | MIT |
 | [@juicesharp/rpiv-todo](https://github.com/juicesharp/rpiv-mono) | 2.16.0 | MIT |
 | [@juicesharp/rpiv-ask-user-question](https://github.com/juicesharp/rpiv-mono) | 2.16.0 | MIT |
 | [pi-subagents](https://github.com/nicobailon/pi-subagents) | 0.91.0 | MIT |

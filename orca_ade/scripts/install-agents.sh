@@ -27,9 +27,6 @@ for agent in "$@"; do
       spec=@anthropic-ai/claude-code@2.1.353
       policy=(--allow-scripts=@anthropic-ai/claude-code --strict-allow-scripts) ;;
     codex) spec=@openai/codex@0.179.0 ;;
-    dsh)
-      spec=@deepseek-ai/dsh@0.3.0-rc.4
-      policy=("--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs" --strict-allow-scripts) ;;
     *) exit 1 ;;
   esac
   stamp="$state/$agent.updated"

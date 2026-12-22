@@ -20,12 +20,6 @@ configuration:
   install_agents:
     name: CLI d'agents
     description: À chaque démarrage, l’application installe et active les CLI sélectionnées dans Orca. Les agents désélectionnés sont masqués pour les nouveaux espaces de travail. Les fichiers et les comptes sont conservés.
-  deepseek_api_key:
-    name: Clé API DeepSeek
-    description: Exportée comme DEEPSEEK_API_KEY (requise par DeepSeek Harness, qui ignore son propre stockage en mode headless). Stockée dans la configuration et incluse dans les sauvegardes.
-  deepseek_base_url:
-    name: URL de base DeepSeek
-    description: URL de base compatible OpenAI facultative (p. ex. un proxy). Exportée comme DEEPSEEK_BASE_URL.
   terminal_memory_max:
     name: Limite mémoire par terminal
     description: Plafond optionnel par terminal, p. ex. 16G. Nécessite systemd/cgroup v2, généralement indisponible en conteneur.

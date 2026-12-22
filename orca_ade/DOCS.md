@@ -67,7 +67,7 @@ git_snapshot: false
 extra_args: []
 ```
 
-After [signing in](#agents-and-deepseek), create a project in
+After [signing in](#agents-and-sign-in), create a project in
 `/share/projects/orca-test` and ask the agent to create a README there.
 Check the result in the client. This keeps your first task away from live
 configuration. Agents still have [administrator access](#security).
@@ -80,11 +80,9 @@ configuration. Agents still have [administrator access](#security).
 | `show_pairing_on_start` | `true` | Create a pairing link in the startup log. Turn off after pairing to start with `--no-pairing` and skip address detection. |
 | `enable_browser` | `false` | Download the verified Electron package for [browser streaming](#experimental-orca-browser) to a paired phone. Restarting clears the browser profile. |
 | `mobile_pairing` | `true` | Choose a phone QR code and link (on) or a desktop link (off) when startup pairing is enabled. |
-| `install_agents` | `[opencode, pi, codex]` | Agent CLIs to install and enable in Orca. Add `claude` for Claude Code or `dsh` for DeepSeek Harness (preview). |
+| `install_agents` | `[opencode, pi, codex]` | Agent CLIs to install and enable in Orca. Add `claude` for Claude Code. |
 | `git_snapshot` | `false` | Commit changes in `/homeassistant` at app startup. Review files for embedded secrets first. |
 | `env_vars` | `[]` | Extra environment variables for daemon and agents (e.g. `ANTHROPIC_API_KEY`, `GH_TOKEN`). Only names are logged. |
-| `deepseek_api_key` | — | Exported as `DEEPSEEK_API_KEY` (needed by `dsh` headless, also picked up by OpenCode/Pi). |
-| `deepseek_base_url` | — | Exported as `DEEPSEEK_BASE_URL` (optional proxy). |
 | `terminal_memory_max` | — | Optional per-terminal cap (needs cgroup v2; usually unavailable in containers). |
 | `extra_args` | `[]` | Additional `orca-ide serve` arguments, one per item. An existing `--no-pairing` overrides both pairing switches. Remove it to use the switches. |
 
@@ -236,13 +234,13 @@ offline or Pi is no longer selected. Custom URLs, variable references and
 other settings stay intact. The app skips invalid or symlinked files and
 logs a warning. Keep older backups private as they may contain credentials.
 
-## Agents and DeepSeek
+## Agents and sign-in
 
 Choose **Agent CLIs** (`install_agents`), save and restart the app. At each
 start the app enables the selected launchers and disables the other launchers
 from this list in the active Orca profile. This overrides manual changes to
 these switches in Orca. Claude Agent Teams follows Claude Code. An empty
-list disables all six launchers. Other agents keep their Orca settings.
+list disables all five launchers. Other agents keep their Orca settings.
 
 Wait for `Orca agent selection verified` in the app log, then reopen the
 new workspace dialog. The selection applies to new sessions. Deselecting
@@ -251,17 +249,15 @@ commands available. Failed installs retry on the next start. See
 `/data/orca/.cache/orca-install/` for private logs.
 
 Use `env_vars` for agent settings. These take precedence over a private
-`/data/orca/agent.env` file (mode 600, one `KEY=VALUE` per line). Dedicated
-DeepSeek options take precedence when set. Configure Git access with
-`gh auth login` or SSH settings in `/data/orca/.ssh/config`.
+`/data/orca/agent.env` file (mode 600, one `KEY=VALUE` per line). Configure
+Git access with `gh auth login` or SSH settings in `/data/orca/.ssh/config`.
 
 | Agent | Sign in or configure |
 |---|---|
 | Codex (`codex`) | In Orca use **Accounts → Codex → Add account**. Alternatively run `codex login` in the server terminal and select **System default**. |
 | Claude Code (`claude`) | Review the [terms](#licensing-and-accounts) before enabling it. Use **Accounts → Claude → Add account**, or start `claude` and enter `/login` with **System default** selected. |
-| OpenCode (`opencode`) | Start `opencode` and use `/connect` to choose a provider. The DeepSeek provider can use `deepseek_api_key`. |
-| Pi (`pi`) | Start `pi` and use `/login deepseek` or set `deepseek_api_key` for DeepSeek. Review the [default extensions](#pi-defaults). |
-| DeepSeek Harness (`dsh`) | Experimental. Set `deepseek_api_key` for headless use. Its terminal interface needs the separate community package `dsh-tui`. |
+| OpenCode (`opencode`) | Start `opencode` and use `/connect` to choose a provider. |
+| Pi (`pi`) | Start `pi` and use `/login` to choose a provider, or provide an API key through `env_vars`. Review the [default extensions](#pi-defaults). |
 
 Managed CLI versions update when their package pins change. Credentials
 persist in the app. Treat every selected tool as trusted with every key
@@ -370,8 +366,8 @@ survive an uninstall and can be shared over Samba. Terminals start in `$HOME` (`
 - The app installs exact npm versions of the selected CLIs and, for Pi, the
   initial extensions. See [install-agents.sh](https://github.com/rboeters/homeassistant-orca/blob/main/orca_ade/scripts/install-agents.sh)
   for versions and allowed installation scripts. Managed installs disable npm
-  install scripts for Pi and Codex. For OpenCode, Claude Code and DeepSeek
-  Harness, npm rejects the installation if a package outside the approved
+  install scripts for Pi and Codex. For OpenCode and Claude Code, npm rejects
+  the installation if a package outside the approved
   list requires an install script. Report repeated failures with the agent
   name and app version. Transitive dependencies can change. Agents may also
   update themselves.
@@ -412,7 +408,6 @@ installs in `/data/orca/.pi-defaults-offered` so removed defaults stay removed.
 | Link opens but cannot connect | Set `pairing_address` to the host's reachable LAN or Tailscale IP. Verify private network access to TCP 6768 and pair again. |
 | Agent missing after startup | Check **Agent CLIs** and look for `Orca agent selection verified`. This confirms launcher settings only. If installation failed, check npm connectivity and the private install log, then restart the app to retry. |
 | Claude sign-in stalls | Select `claude`, restart the app, run `claude` in an Orca terminal and use `/login`. Choose **System default** in Accounts. |
-| DeepSeek reports `MISSING_CREDENTIAL` | Set `deepseek_api_key` or provide `DEEPSEEK_API_KEY` through `env_vars`. |
 | Home Assistant MCP server missing | Enable the **Model Context Protocol Server** integration and restart the app. The Core API remains available without MCP. |
 
 For a bug report, give the app revision, host architecture and steps using

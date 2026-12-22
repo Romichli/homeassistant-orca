@@ -13,7 +13,6 @@ LAUNCHERS = {
     "claude": "claude",
     "claude-agent-teams": "claude",
     "opencode": "opencode",
-    "dsh": "dsh",
     "codex": "codex",
     "pi": "pi",
 }

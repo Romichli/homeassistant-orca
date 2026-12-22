@@ -756,11 +756,11 @@ cp "$(command -v launcher)" "$2/bin/orca-ide"
         self.assertEqual(servers["homeassistant"]["url"], "http://supervisor/core/api/mcp")
 
     def test_all_direct_dependencies_are_pinned(self):
-        self.options["install_agents"] = ["pi", "opencode", "claude", "codex", "dsh"]
+        self.options["install_agents"] = ["pi", "opencode", "claude", "codex"]
         self.executable(self.bin / "npm", """
 echo "$*" >> "$HOME/attempts"
 [[ "$NPM_CONFIG_USERCONFIG" == /dev/null && -z "${SUPERVISOR_TOKEN:-}" ]]
-for name in pi opencode claude codex dsh; do
+for name in pi opencode claude codex; do
   printf '%s\\n' '#!/bin/bash' 'echo "$*" >> "$HOME/packages"' > "$NPM_CONFIG_PREFIX/bin/$name"
   chmod +x "$NPM_CONFIG_PREFIX/bin/$name"
 done
@@ -772,17 +772,13 @@ done
         pi_config = home / ".pi/agent/mcp.json"
         self.assertEqual(pi_config.stat().st_mode & 0o777, 0o600)
         packages = (home / "packages").read_text().splitlines()
-        self.assertEqual(len(attempts), 5)
+        self.assertEqual(len(attempts), 4)
         self.assertEqual(len(packages), 5)
         policies = {
             "@earendil-works/pi-coding-agent": ["--ignore-scripts"],
             "@openai/codex": ["--ignore-scripts"],
             "opencode-ai": ["--allow-scripts=opencode-ai", "--strict-allow-scripts"],
             "@anthropic-ai/claude-code": ["--allow-scripts=@anthropic-ai/claude-code", "--strict-allow-scripts"],
-            "@deepseek-ai/dsh": [
-                "--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs",
-                "--strict-allow-scripts",
-            ],
         }
         for args in attempts:
             command, mode, spec, *flags = args.split()
@@ -810,7 +806,6 @@ case "$3" in
   @earendil-works/pi-coding-agent@*) name=pi ;;
   @openai/codex@*) name=codex ;;
   @anthropic-ai/claude-code@*) name=claude ;;
-  @deepseek-ai/dsh@*) name=dsh ;;
   *) exit 1 ;;
 esac
 echo "$name" >> "$HOME/installed"

@@ -29,13 +29,13 @@ class AgentSelection(unittest.TestCase):
     def test_existing_installs_reselection_and_repeated_start(self):
         with patch.object(sync_agents, "launch_settings", self.settings):
             sync_agents.sync(None, {"pi", "codex"})
-            self.assertEqual(self.disabled, {"gemini", "claude", "claude-agent-teams", "opencode", "dsh"})
+            self.assertEqual(self.disabled, {"gemini", "claude", "claude-agent-teams", "opencode"})
             self.changes.clear()
             sync_agents.sync(None, {"pi", "codex"})
             self.assertEqual(self.changes, [])
             sync_agents.sync(None, {"pi", "codex", "claude"})
             self.assertCountEqual(self.changes, [("claude", True), ("claude-agent-teams", True)])
-            self.assertEqual(self.disabled, {"gemini", "opencode", "dsh"})
+            self.assertEqual(self.disabled, {"gemini", "opencode"})
 
     def test_empty_list_and_every_manifest_choice(self):
         manifest = yaml.safe_load((Path(sync_agents.__file__).parents[1] / "config.yaml").read_text())

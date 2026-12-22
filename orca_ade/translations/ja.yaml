@@ -20,12 +20,6 @@ configuration:
   install_agents:
     name: エージェント CLI
     description: 起動時に選択した CLI をインストールし、Orca で有効にします。選択を解除したエージェントは新規ワークスペースの候補から外れます。ファイルとアカウントは保持されます。
-  deepseek_api_key:
-    name: DeepSeek API キー
-    description: DEEPSEEK_API_KEY としてエクスポートされます（ヘッドレスモードで独自の認証情報ストアを無視する DeepSeek Harness に必要）。アプリ設定に保存されるためバックアップに含まれます。
-  deepseek_base_url:
-    name: DeepSeek ベース URL
-    description: "オプションの OpenAI 互換ベース URL（例: プロキシ）。DEEPSEEK_BASE_URL としてエクスポートされます。"
   terminal_memory_max:
     name: ターミナルメモリ上限
     description: "ターミナルごとの任意の上限（例: 16G）。systemd/cgroup v2 が必要で、コンテナ内では通常機能しません。"

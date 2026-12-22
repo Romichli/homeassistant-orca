@@ -22,7 +22,7 @@ jq -e 'type == "object" and
     type == "string" and . != "--" and
     (test("[\u0000\r\n]|^--(no-pairing|mobile-pairing|refuse-public)=") | not))) and
   ((.install_agents // []) | type == "array" and
-  all(.[]; . == "pi" or . == "opencode" or . == "claude" or . == "codex" or . == "dsh"))' \
+  all(.[]; . == "pi" or . == "opencode" or . == "claude" or . == "codex"))' \
   "$OPTIONS_FILE" >/dev/null 2>&1 || die "invalid app configuration"
 # Keep the listener, public access policy and upgrade readiness protocol under app control.
 if ! jq -e 'all((.extra_args // [])[];
@@ -51,7 +51,7 @@ export NPM_CONFIG_PREFIX="$HOME/.npm-global"
 AGENT_PATH="$HOME/.npm-global/bin:$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.pi/bin:$PATH"
 mkdir -p "$NPM_CONFIG_PREFIX/bin" "$NPM_CONFIG_PREFIX/lib/node_modules"
 
-# --- Agent CLIs (Pi, OpenCode, Claude Code, Codex, optional dsh) ----------
+# --- Agent CLIs (Pi, OpenCode, Claude Code, Codex) ----------
 ensure_shell_path() {
   local block='# managed by the Orca ADE app: agent CLIs on PATH (npm first)'
   local line='export PATH="$HOME/.npm-global/bin:$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.pi/bin:$PATH"'
@@ -71,8 +71,7 @@ env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-C.UTF-8}" NPM_CONFIG_PREFIX="$NPM
 ensure_shell_path
 
 # --- Environment variables -------------------------------------------------
-# 1) env files (KEY=VALUE only, no shell evaluation)  2) env_vars option
-# 3) DeepSeek options. Keep startup settings separate from agent credentials.
+# 1) env files (KEY=VALUE only, no shell evaluation)  2) env_vars option.
 set_agent_var() {
   case "$1" in
     HOME|PATH|AGENTS|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|ORCA_VERSION|ORCA_DEFAULT_VERSION|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|ENABLE_BROWSER|ORCA_BROWSER_EXECUTABLE|ORCA_SERVE_APPIMAGE|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
@@ -116,16 +115,8 @@ while IFS= read -r b64; do
   set_agent_var "$name" "$value"
 done < <(jq -r '(.env_vars // [])[] | @base64' "$OPTIONS_FILE" 2>/dev/null || true)
 
-DS_KEY="$(opt_raw deepseek_api_key)"; if [ -n "$DS_KEY" ]; then export DEEPSEEK_API_KEY="$DS_KEY"; fi
-DS_URL="$(opt_raw deepseek_base_url)"; if [ -n "$DS_URL" ]; then export DEEPSEEK_BASE_URL="$DS_URL"; fi
-unset DS_KEY DS_URL
-
 export HASS_SERVER="http://supervisor/core"
 export HASS_TOKEN="${SUPERVISOR_TOKEN:-}"
-
-if [[ " ${AGENTS[*]} " == *" dsh "* ]] && [ -x "$NPM_CONFIG_PREFIX/bin/dsh" ] && [ -z "${DEEPSEEK_API_KEY:-}" ]; then
-  log "NOTE: dsh is installed but DEEPSEEK_API_KEY is missing (set deepseek_api_key or env_vars)."
-fi
 
 # --- /config seed (app_config) ---------------------------------------------
 CONFIG_DIR=/config

@@ -6,7 +6,7 @@ if [[ -e /data/options.json || -n ${SUPERVISOR_TOKEN:-} || -e $HOME/.npm-global 
   exit 1
 fi
 
-agents=(opencode pi codex claude dsh)
+agents=(opencode pi codex claude)
 mkdir -p "$NPM_CONFIG_PREFIX/bin" "$NPM_CONFIG_PREFIX/lib/node_modules"
 env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 NPM_CONFIG_PREFIX="$NPM_CONFIG_PREFIX" \
   /opt/orca-ha/scripts/install-agents.sh "${agents[@]}"

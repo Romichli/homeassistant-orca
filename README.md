@@ -101,8 +101,8 @@ keep their access. Keep earlier logs, links and QR codes private.
 
 ## Using Orca
 
-- [Choose an agent and sign in](orca_ade/DOCS.md#agents-and-deepseek).
-  Claude Code and DeepSeek Harness are optional. Bring your own accounts.
+- [Choose an agent and sign in](orca_ade/DOCS.md#agents-and-sign-in).
+  Claude Code is optional. Bring your own accounts.
 - [Pair another device or replace a phone](orca_ade/DOCS.md#pairing).
 - [Configure Home Assistant tools and agent instructions](orca_ade/DOCS.md#home-assistant-access).
 - [Back up and restore your projects](orca_ade/DOCS.md#backup-and-recovery).
