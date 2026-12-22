@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Vis sammenkoblingslenke ved oppstart
     description: Slå av etter sammenkobling for å unngå nye lenker i loggen. Tilkoblede enheter beholder tilgangen.
+  enable_browser:
+    name: Orca-nettleser (eksperimentell)
+    description: Laster ned nettleseren og strømmer skjermen til telefonen. Nettleserdata slettes ved omstart.
   mobile_pairing:
     name: Koble til en telefon
     description: Hvis lenken vises ved oppstart, slå på for en QR-kode til telefonen eller av for en lenke til datamaskinen.

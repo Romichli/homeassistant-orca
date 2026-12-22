@@ -38,7 +38,7 @@ BASE="https://github.com/stablyai/orca/releases/download/v${VERSION}"
 PINS="$(dirname "$0")/orca-checksums.json"
 EXPECTED="$(jq -ers --arg version "$VERSION" --arg arch "$ARCH" '
   select(length == 1) | .[0] |
-  select(keys == ["arm64", "version", "x64"] and .version == $version) |
+  select((del(.browser) | keys) == ["arm64", "version", "x64"] and .version == $version) |
   select(all(.x64, .arm64; type == "string" and test("^[0-9a-f]{64}\\z"))) |
   .[$arch]
 ' "$PINS")" || die "missing or invalid archive pins for Orca ${VERSION}"

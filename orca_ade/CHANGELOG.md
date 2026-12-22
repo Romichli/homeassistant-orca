@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.318-4
+
+- Stream an Orca browser tab to a paired phone while your desktop is off. Enable **Orca browser (experimental)** in the app configuration and restart to download the verified browser package. The option is off by default.
+- Run the browser under a separate user with a temporary profile. Restarting the app clears browser logins and downloads.
+- Let agents control browser tabs through the local Orca CLI. Run `orca-browser-check --debug` in a registered workspace to test a button click and diagnose socket access.
+
 ## 1.4.318-1
 
 - Update to [Orca 1.4.318](https://github.com/stablyai/orca/releases/tag/v1.4.318).

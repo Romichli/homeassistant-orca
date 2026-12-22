@@ -10,13 +10,15 @@ fi
 
 ADDR="$(ip -4 addr show scope global | awk '/inet /{split($2,a,"/"); print a[1]; exit}')"
 ADDR="${ADDR:-127.0.0.1}"
+browser=false
 case "${1:-}" in
   "") show_pairing=true ;;
   --no-pairing) show_pairing=false ;;
+  --browser) show_pairing=false; browser=true ;;
   *) echo "Unexpected smoke test mode" >&2; exit 1 ;;
 esac
-jq -n --arg addr "$ADDR" --argjson show "$show_pairing" \
-  '{pairing_address:$addr,show_pairing_on_start:$show,mobile_pairing:true,install_agents:[]}' > /data/options.json
+jq -n --arg addr "$ADDR" --argjson show "$show_pairing" --argjson browser "$browser" \
+  '{pairing_address:$addr,show_pairing_on_start:$show,mobile_pairing:true,enable_browser:$browser,install_agents:[]}' > /data/options.json
 LOG="$(mktemp)"
 cleanup() {
   if [ -n "${PID:-}" ]; then
@@ -69,6 +71,11 @@ for _ in $(seq 1 120); do
         grep -Eq 'Mobile pairing QR:|Pairing URL:|Web client URL:' "$LOG"; then
       echo "Could not confirm that startup pairing was disabled." >&2
       exit 1
+    fi
+    if [ "$browser" = true ]; then
+      grep -q 'Orca browser streaming ready' "$LOG" || { sleep 2; continue; }
+    else
+      test ! -L /opt/Orca/orca-ide
     fi
     test -s "$HOME/.codex/AGENTS.md"
     test -f "$HOME/.codex/skills/home-assistant/SKILL.md"

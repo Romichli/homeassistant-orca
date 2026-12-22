@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Zobrazit odkaz na párování při spuštění
     description: Po spárování vypněte, aby se v protokolu neobjevovaly nové odkazy. Spárovaná zařízení si zachovají přístup.
+  enable_browser:
+    name: Prohlížeč Orca (experimentální)
+    description: Stáhne prohlížeč a přenáší obraz do telefonu. Restart smaže data prohlížeče.
   mobile_pairing:
     name: Párování s telefonem
     description: Pokud se při spuštění zobrazuje odkaz, zapněte pro QR kód pro telefon nebo vypněte pro odkaz pro počítač.

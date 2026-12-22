@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Mostrar ligação de emparelhamento ao iniciar
     description: Desative após emparelhar para evitar novas ligações no registo. Os dispositivos emparelhados mantêm o acesso.
+  enable_browser:
+    name: Navegador Orca (experimental)
+    description: Transfere o navegador e transmite o ecrã para o telemóvel. Os dados do navegador são apagados ao reiniciar.
   mobile_pairing:
     name: Emparelhamento móvel
     description: Se a ligação aparecer ao iniciar, ative para obter um código QR para o telemóvel ou desative para obter uma ligação para o computador.

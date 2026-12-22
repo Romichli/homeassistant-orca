@@ -36,7 +36,7 @@ def single(pattern: str, text: str) -> str:
     return matches[0]
 
 
-def upstream_checksums(version: str) -> dict[str, str]:
+def upstream_checksums(version: str) -> dict:
     release = get(f"https://api.github.com/repos/stablyai/orca/releases/tags/v{version}")
     if release.get("tag_name") != f"v{version}" or release.get("draft") or release.get("prerelease"):
         sys.exit("Expected the requested stable Orca release")
@@ -54,6 +54,13 @@ def upstream_checksums(version: str) -> dict[str, str]:
         if not re.fullmatch("[0-9a-f]{64}", digest) or assets != [f"sha256:{digest}"]:
             sys.exit(f"Invalid or inconsistent GitHub asset digest for {name}")
         result[arch] = digest
+    result["browser"] = {}
+    for arch in ("amd64", "arm64"):
+        name = f"orca-ide_{version}_{arch}.deb"
+        digests = [a.get("digest") for a in release["assets"] if a.get("name") == name]
+        if len(digests) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", digests[0] or ""):
+            sys.exit(f"Missing, ambiguous or malformed browser digest for {name}")
+        result["browser"][arch] = digests[0][7:]
     return result
 
 
@@ -89,10 +96,12 @@ def pins() -> tuple[str, str]:
     if row != current or not re.fullmatch(re.escape(current) + r"-[1-9][0-9]*", app):
         sys.exit("Inconsistent Dockerfile, config.yaml or VERSIONS.md")
     verify_checksums(current)
+    for arch in ("amd64", "arm64"):
+        single(rf"^ +--arg browser_{arch} ([0-9a-f]{{64}}) ", docker)
     return current, app
 
 
-def apply(current: str, app: str, latest: str, checksums: dict[str, str]) -> None:
+def apply(current: str, app: str, latest: str, checksums: dict) -> None:
     new = f"{latest}-1"
     versions = VERSIONS.read_text().replace(f"`stablyai/orca` | `{current}`", f"`stablyai/orca` | `{latest}`")
     notes = CHANGELOG.read_text()
@@ -100,10 +109,14 @@ def apply(current: str, app: str, latest: str, checksums: dict[str, str]) -> Non
         sys.exit("Invalid changelog or duplicate release")
     entry = f"\n## {new}\n\n- Update to [Orca {latest}](https://github.com/stablyai/orca/releases/tag/v{latest}).\n"
     CHANGELOG.write_text(notes.replace("# Changelog\n", "# Changelog\n" + entry, 1))
-    CHECKSUMS.write_text(json.dumps(checksums, indent=2) + "\n")
+    server = {key: checksums[key] for key in ("version", *ARCHES)}
+    CHECKSUMS.write_text(json.dumps(server, indent=2) + "\n")
     VERSIONS.write_text(versions)
     CONFIG.write_text(CONFIG.read_text().replace(f'version: "{app}"', f'version: "{new}"', 1))
-    DOCKERFILE.write_text(DOCKERFILE.read_text().replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1))
+    docker = DOCKERFILE.read_text().replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1)
+    for arch, digest in checksums["browser"].items():
+        docker = re.sub(rf"(--arg browser_{arch} )[0-9a-f]{{64}}", r"\g<1>" + digest, docker)
+    DOCKERFILE.write_text(docker)
     if pins() != (latest, new):
         sys.exit("Failed to update all pins")
 

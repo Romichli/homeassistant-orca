@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: 启动时显示配对链接
     description: 配对后关闭此选项，日志中将不再出现新的配对链接。已配对的设备仍可访问。
+  enable_browser:
+    name: Orca 浏览器（实验性）
+    description: 下载浏览器并将画面传输到手机。重启会清除浏览器数据。
   mobile_pairing:
     name: 手机配对
     description: 如果启动时显示配对链接，开启此项可获取手机二维码，关闭则获取桌面端链接。

@@ -48,6 +48,19 @@ def field(text, key):
     return value
 
 
+def descriptor_body(text):
+    # The signed Debian index authenticates the complete .dsc download.
+    # Only the control paragraph describes the package. The PGP signature
+    # can have its own Version header identifying the signing software.
+    if not text.startswith("-----BEGIN PGP SIGNED MESSAGE-----\n"):
+        return text
+    _, separator, signed = text.partition("\n\n")
+    body, marker, signature = signed.partition("\n-----BEGIN PGP SIGNATURE-----\n")
+    if not separator or not marker or not signature.rstrip().endswith("-----END PGP SIGNATURE-----"):
+        raise ValueError("Incomplete signed source descriptor")
+    return body
+
+
 def file_table(text):
     files = {}
     for digest, size, name in re.findall(r"^ ([a-f0-9]{64}) +(\d+) (\S+)$", text, re.M):
@@ -132,7 +145,7 @@ def collect(records, out):
     for record in records:
         files = record["files"]
         dsc, = [name for name in files if name.endswith(".dsc")]
-        text = (out / dsc).read_text()
+        text = descriptor_body((out / dsc).read_text())
         if (field(text, "Source") != record["package"] or field(text, "Version") != record["version"]
                 or file_table(text) != {k: v for k, v in files.items() if k != dsc}):
             raise ValueError(f"Source descriptor mismatch for {dsc}")

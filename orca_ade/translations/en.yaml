@@ -17,6 +17,9 @@ configuration:
   show_pairing_on_start:
     name: Show pairing link at startup
     description: Turn this off after pairing to stop creating new links in the log. Paired devices keep their access.
+  enable_browser:
+    name: Orca browser (experimental)
+    description: Download the browser and stream it to your phone. Restarting clears browser data.
   mobile_pairing:
     name: Mobile pairing
     description: When startup pairing is enabled, turn this on for a phone QR code or off for a desktop link.

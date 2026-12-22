@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Mostra il link di associazione all’avvio
     description: Disattiva dopo l’associazione per evitare nuovi link nel registro. I dispositivi associati mantengono l’accesso.
+  enable_browser:
+    name: Browser Orca (sperimentale)
+    description: Scarica il browser e trasmette le immagini al telefono. Il riavvio cancella i dati del browser.
   mobile_pairing:
     name: Associazione con telefono
     description: Se il link viene mostrato all’avvio, attiva per un codice QR per telefono o disattiva per un link per computer.

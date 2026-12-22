@@ -117,3 +117,13 @@ See [Debian's distribution guidance](https://www.debian.org/CD/vendors/legal)
 and the [Apache license](https://www.apache.org/licenses/LICENSE-2.0).
 An SBOM helps with this review. A link to this wrapper's repository alone
 does not provide the source for the packages in the image.
+
+## Optional browser
+
+When enabled, the app downloads the matching upstream Orca Linux desktop
+package from [Orca releases](https://github.com/stablyai/orca/releases).
+The package keeps its Electron and Chromium notices in the extracted
+`opt/Orca` directory (`LICENSE.electron.txt` and `LICENSES.chromium.html`).
+The desktop download is separate from the container image. Debian supplies
+the display server, browser libraries and fonts under their respective
+package notices in `/usr/share/doc`.

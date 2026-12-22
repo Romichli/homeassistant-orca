@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Afficher le lien d’association au démarrage
     description: Désactivez cette option après l’association pour éviter de nouveaux liens dans le journal. Les appareils associés conservent leur accès.
+  enable_browser:
+    name: Navigateur Orca (expérimental)
+    description: Télécharge le navigateur et diffuse son écran sur votre téléphone. Le redémarrage efface les données de navigation.
   mobile_pairing:
     name: Association mobile
     description: Si le lien s’affiche au démarrage, activez cette option pour un code QR sur téléphone ou désactivez-la pour un lien sur ordinateur.

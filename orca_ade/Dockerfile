@@ -4,8 +4,8 @@ FROM ${BUILD_FROM}
 ARG ORCA_VERSION=1.4.318
 
 # Orca's server-only bundle (orcad + embedded Node + orca-ide CLI) only needs
-# glibc >= 2.28 — bookworm ships 2.36. No GTK/X11/Xvfb: this is the headless
-# runtime. Node 24 comes with the base image.
+# glibc >= 2.28. Include the X11 and GTK dependencies for optional browsing.
+# Only enabled installations fetch the Electron application at runtime.
 # bubblewrap: Codex uses bwrap as its sandbox.
 # gh: GitHub CLI. iproute2: smoke test network detection. ha: Home Assistant CLI.
 # Reject base images whose npm would silently ignore the strict policy.
@@ -16,6 +16,9 @@ RUN apt-get update \
       ca-certificates curl jq tar xz-utils bubblewrap \
       git openssh-client gh iproute2 \
       procps ripgrep less nano vim-tiny \
+      libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 libasound2 libgbm1 libdrm2 \
+      libxkbcommon0 libxshmfence1 libx11-xcb1 libsecret-1-0 libatspi2.0-0 \
+      xvfb xauth fonts-liberation util-linux \
       python3 make g++ tini coreutils \
  && rm -rf /var/lib/apt/lists/*
 
@@ -54,11 +57,19 @@ RUN set -eu; \
 # HA skill, base instructions, /config seed and the smoke test.
 COPY ha /opt/orca-ha
 COPY scripts /opt/orca-ha/scripts
-RUN chmod +x /opt/orca-ha/scripts/*.sh
+RUN chmod 755 /opt/orca-ha /opt/orca-ha/scripts/*.sh \
+ && install -m 755 /opt/orca-ha/scripts/browser_check.py /usr/local/bin/orca-browser-check \
+ && cc -O2 -Wall -Wextra -Werror -o /opt/orca-ha/browser-launcher /opt/orca-ha/scripts/browser-launcher.c
 
 COPY run.sh /run.sh
-COPY orca-checksums.json /orca-checksums.json
-RUN jq -e --arg version "$ORCA_DEFAULT_VERSION" '.version == $version' /orca-checksums.json >/dev/null
+# Production review reads the server-only checksum file from the candidate.
+# Upstream smoke builds supply both sets of proposed pins in that file.
+COPY orca-checksums.json /tmp/server-pins.json
+RUN jq -e --arg version "$ORCA_DEFAULT_VERSION" \
+    --arg browser_amd64 f4b898b26f5ce1bf160255a15850ec9045f5c09be9445e9de440d2689d744d29 \
+    --arg browser_arm64 68cd43195c8f9a516761d386bd5917842bca4cf25c0dfb8a31cde37b86f62cb2 \
+    'select(.version == $version) | .browser //= {amd64: $browser_amd64, arm64: $browser_arm64}' \
+    /tmp/server-pins.json > /orca-checksums.json
 COPY install-orca.sh /install-orca.sh
 RUN chmod +x /run.sh /install-orca.sh
 

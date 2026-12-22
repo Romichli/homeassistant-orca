@@ -12,8 +12,8 @@ Use Home Assistant OS on **amd64** or **aarch64** with **Supervisor 2026.07.1
 or later** and a desktop or mobile [Orca client](https://orca.dev/).
 Supervisor provides the app's own `/config` folder through the
 [`app_config` mapping](https://github.com/home-assistant/supervisor/releases/tag/2026.07.1).
-The server has no browser UI and needs
-outbound internet for its first downloads. See the [installation guide](https://github.com/rboeters/homeassistant-orca#install)
+Use the Orca client to connect and open [browser tabs](#experimental-orca-browser).
+The server needs outbound internet for its first downloads. See the [installation guide](https://github.com/rboeters/homeassistant-orca#install)
 if you are reading this before installation.
 
 Review the [permissions](#security) and make a backup. Agents have administrator
@@ -78,6 +78,7 @@ configuration. Agents still have [administrator access](#security).
 |---|---|---|
 | `pairing_address` | `auto` | Use a host IPv4 address from Supervisor, preferring the primary interface. If unavailable, the server starts without a link. Set a reachable LAN or Tailscale IP manually. |
 | `show_pairing_on_start` | `true` | Create a pairing link in the startup log. Turn off after pairing to start with `--no-pairing` and skip address detection. |
+| `enable_browser` | `false` | Download the verified Electron package for [browser streaming](#experimental-orca-browser) to a paired phone. Restarting clears the browser profile. |
 | `mobile_pairing` | `true` | Choose a phone QR code and link (on) or a desktop link (off) when startup pairing is enabled. |
 | `install_agents` | `[opencode, pi, codex]` | Agent CLIs to install and enable in Orca. Add `claude` for Claude Code or `dsh` for DeepSeek Harness (preview). |
 | `git_snapshot` | `false` | Commit changes in `/homeassistant` at app startup. Review files for embedded secrets first. |
@@ -94,6 +95,61 @@ access, log format and process supervision. Flags such as `--port`, `--bind`,
 `--supervise`, as well as maintenance commands, stop startup with a
 configuration error. Set the advertised host with `pairing_address`.
 Remove any manual `--mobile-pairing` to let the client switch take effect.
+
+## Experimental Orca browser
+
+1. Allow space for both the app image and the browser. After installation
+   leave at least 4 GiB free before starting with the browser enabled.
+   The image includes GTK and Xvfb. Electron downloads only when enabled
+   (about 253 MiB cached, plus approximately 793 MiB unpacked on amd64).
+2. In **Configuration**, enable **Orca browser (experimental)**. Save and
+   restart this app. Keep phone pairing on for the first connection.
+3. Look for `Orca browser streaming ready` in the app log. Connect with
+   Orca on the phone and open a browser tab in a workspace. The host
+   renders the page, so the desktop can stay off.
+4. To return to the headless server, switch the option off and restart.
+   The app discards the temporary browser profile on restart, including
+   cookies, logins and downloads. The verified installer stays cached.
+
+Use trusted pages. The browser has a dedicated unprivileged user, a private
+virtual display and no Home Assistant mounts or agent environment. It shares
+the app network and can reach local services. Paired agents retain their
+usual administrator access. The browser is separate from Home Assistant's
+web interface. Do not forward the app port to the internet.
+
+A download, checksum, storage or sandbox failure can leave Orca running
+without browser tabs. Check the log, space and network first. The browser
+needs unprivileged user namespaces. Keep Protection mode and the Chromium
+sandbox enabled. A conflicting native orca-ide executable stops startup
+to prevent running the wrong program as root.
+
+### Browser automation
+
+From the root of a project open in this Orca instance, run
+`orca-browser-check --debug`. It opens an offline page in a new tab, reads
+the button, clicks it, checks that **Test** changes to **123** and closes
+that tab. Run it in the agent session to test that session's access.
+
+For regular tasks use `orca tab create --environment local --worktree "path:$PWD" --url https://example.org --json`.
+Use the returned `result.browserPageId` with `orca snapshot --environment local --page ID --interactive`
+and `orca click --environment local --page ID --element @e1` (replace both
+the ID and the example reference). For a tab already open on the phone,
+find the matching ID with `orca tab list --environment local --worktree "path:$PWD" --json`.
+Avoid sharing the output, which can include private URLs.
+
+- `runtime_access_denied` with `EPERM` means the session cannot reach Orca's
+  socket. The agent can request approval for individual commands. If approval
+  is unavailable, run the check in this app's own Orca workspace terminal.
+  Approval for the check only covers the check.
+- `browser_unavailable` means the server has no available browser. Check
+  the app instance, option and startup log.
+- `selector_not_found` means Orca could not match the workspace directory.
+  Check `orca worktree ps --environment local` for the registered path.
+
+The bundled `agent-browser --session` command starts a separate daemon
+and looks for its own Chrome. Its debug log may report a socket bind
+failure before Chrome is even selected. The managed browser uses a private
+display. Leave `DISPLAY` unset and let Orca call `browser-launcher` internally.
 
 ## Backup and recovery
 

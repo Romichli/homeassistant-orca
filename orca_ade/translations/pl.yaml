@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Pokaż link do parowania przy uruchomieniu
     description: Wyłącz po sparowaniu, aby w dzienniku nie pojawiały się nowe linki. Sparowane urządzenia zachowają dostęp.
+  enable_browser:
+    name: Przeglądarka Orca (eksperymentalna)
+    description: Pobiera przeglądarkę i przesyła obraz na telefon. Ponowne uruchomienie usuwa dane przeglądarki.
   mobile_pairing:
     name: Parowanie z telefonem
     description: Jeśli link jest wyświetlany przy uruchomieniu, włącz, aby uzyskać kod QR dla telefonu, lub wyłącz, aby uzyskać link dla komputera.

@@ -10,7 +10,11 @@
 
 Run [Orca](https://orca.dev/) on Home Assistant OS. Pair your phone or desktop
 to work on projects, review automations and run coding agents while your
-computer is off. This independent community app has no browser interface.
+computer is off. The optional [Orca browser](orca_ade/DOCS.md#experimental-orca-browser)
+streams web pages to the paired mobile app while the desktop is off. Agents can
+control tabs through the local Orca CLI. Run [the browser check](orca_ade/DOCS.md#browser-automation)
+from a registered workspace to test the connection. The server has no web
+interface for connecting to Orca.
 
 [Install](#install) · [First start](#first-start) · [User guide](orca_ade/DOCS.md) ·
 [Troubleshooting](orca_ade/DOCS.md#troubleshooting) · [Changelog](orca_ade/CHANGELOG.md)

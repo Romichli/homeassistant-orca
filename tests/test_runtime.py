@@ -196,7 +196,8 @@ cp "$HOME/${3##*/}" "$2"
 
     def install(self, version, **kwargs):
         arch = self.name.split("-")[-1].split(".")[0]
-        pins = {"version": version, "x64": "a" * 64, "arm64": "b" * 64}
+        pins = {"version": version, "x64": "a" * 64, "arm64": "b" * 64,
+                "browser": {"amd64": "c" * 64, "arm64": "d" * 64}}
         pins[arch] = self.line[:64]
         self.pins.write_text(json.dumps(pins, indent=2) + "\n")
         return self.command("bash", self.installer, version, self.target, **kwargs)
@@ -424,6 +425,11 @@ class Startup(Sandbox):
             (self.root / folder).mkdir(parents=True)
         shutil.copytree(APP / "ha", self.root / "opt/orca-ha")
         shutil.copytree(APP / "scripts", self.root / "opt/orca-ha/scripts")
+        browser = self.root / "opt/orca-ha/scripts/browser.py"
+        body = browser.read_text()
+        for path in ("/data/", "/opt/orca-ha", "/opt/Orca", "/usr/local/bin/orca-ide", "/usr/bin/orca-ide"):
+            body = body.replace(path, str(self.root) + path)
+        browser.write_text(body)
         script = (APP / "run.sh").read_text()
         for path in ("/data/", "/opt/orca-ha", "/share/", "/homeassistant", "/usr/local/bin/orca", "/install-orca.sh"):
             script = script.replace(path, str(self.root) + path)
@@ -454,6 +460,16 @@ esac
         self.assertNotIn("from options", output)
         self.assertNotIn("fixture", output)
         return output.splitlines()
+
+    def test_agent_browser_guidance_follows_opt_in_across_restarts(self):
+        instructions = self.root / "data/orca/.codex/AGENTS.md"
+        # The fixture has no browser pins, so startup falls back to headless.
+        self.options["enable_browser"] = True
+        self.start()
+        self.assertIn("orca-browser-check", instructions.read_text())
+        self.options["enable_browser"] = False
+        self.start()
+        self.assertNotIn("orca-browser-check", instructions.read_text())
 
     def test_setup_and_flags(self):
         for _ in range(2):
@@ -549,7 +565,8 @@ EOF""")
 
     def test_invalid_pairing_option_fails_before_install(self):
         self.executable(self.root / "install-orca.sh", 'touch "$HOME/installed"')
-        for options in (dict(show_pairing_on_start="false"), dict(show_pairing_on_start=None),
+        for options in (dict(enable_browser="true"), dict(enable_browser=None),
+                        dict(show_pairing_on_start="false"), dict(show_pairing_on_start=None),
                         dict(mobile_pairing="false"), dict(extra_args=["--no-pairing=false"]),
                         dict(extra_args=["--"]), dict(pairing_address="--json"),
                         dict(pairing_address="host\nother")):

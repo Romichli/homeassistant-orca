@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Vis parringslink ved opstart
     description: Slå fra efter parring for at undgå nye links i loggen. Parrede enheder beholder adgangen.
+  enable_browser:
+    name: Orca-browser (eksperimentel)
+    description: Henter browseren og streamer den til din telefon. Browserdata slettes ved genstart.
   mobile_pairing:
     name: Par med telefon
     description: Hvis linket vises ved opstart, slå til for en QR-kode til telefonen eller fra for et link til computeren.

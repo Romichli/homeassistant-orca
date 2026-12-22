@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Näytä pariliitoslinkki käynnistyessä
     description: Poista käytöstä pariliitoksen jälkeen, jotta lokiin ei tule uusia linkkejä. Liitetyt laitteet säilyttävät käyttöoikeutensa.
+  enable_browser:
+    name: Orca-selain (kokeellinen)
+    description: Lataa selaimen ja välittää kuvan puhelimeesi. Uudelleenkäynnistys poistaa selaintiedot.
   mobile_pairing:
     name: Pariliitos puhelimeen
     description: Kun linkki näytetään käynnistyessä, ota käyttöön saadaksesi QR-koodin puhelimeen tai poista käytöstä saadaksesi linkin tietokoneelle.

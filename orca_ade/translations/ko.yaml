@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: 시작할 때 페어링 링크 표시
     description: 페어링 후 끄면 로그에 새 링크가 표시되지 않습니다. 페어링된 기기는 계속 접속할 수 있습니다.
+  enable_browser:
+    name: Orca 브라우저 (실험적)
+    description: 브라우저를 다운로드하고 화면을 휴대전화로 전송합니다. 다시 시작하면 브라우저 데이터가 지워집니다.
   mobile_pairing:
     name: 휴대폰 페어링
     description: 시작할 때 링크를 표시하는 경우 켜면 휴대폰용 QR 코드가, 끄면 데스크톱용 링크가 표시됩니다.

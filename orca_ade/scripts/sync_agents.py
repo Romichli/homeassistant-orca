@@ -19,7 +19,7 @@ LAUNCHERS = {
 }
 
 
-def launch_settings(directory, agent=None, enabled=None):
+def request_local(directory, method, params=None):
     """Use only the current server's private Unix socket, never a network endpoint."""
     metadata = directory / "orca-runtime.json"
     if metadata.resolve() != metadata:
@@ -39,16 +39,24 @@ def launch_settings(directory, agent=None, enabled=None):
         pid, uid, _ = struct.unpack("3i", peer)
         if pid != runtime["pid"] or uid != os.getuid():
             raise ValueError("Unexpected Orca process")
-        request = dict(id="app-agents", method="settings.getAgentLaunch", authToken=runtime["authToken"])
-        if agent is not None:
-            request.update(method="settings.mutateAgentLaunch",
-                           params=dict(type="availability", agent=agent, enabled=enabled))
+        request = dict(id="app", method=method, authToken=runtime["authToken"])
+        if params is not None:
+            request["params"] = params
         client.sendall((json.dumps(request) + "\n").encode())
         with client.makefile("rb") as stream:
             reply = json.loads(stream.readline(1024 * 1024))
     if reply.get("id") != request["id"] or reply.get("ok") is not True:
-        raise ValueError("Orca rejected the settings request")
-    disabled = reply["result"]["settings"]["disabledTuiAgents"]
+        raise ValueError("Orca rejected the local request")
+    return reply["result"]
+
+
+def launch_settings(directory, agent=None, enabled=None):
+    if agent is None:
+        result = request_local(directory, "settings.getAgentLaunch")
+    else:
+        result = request_local(directory, "settings.mutateAgentLaunch",
+                               dict(type="availability", agent=agent, enabled=enabled))
+    disabled = result["settings"]["disabledTuiAgents"]
     if not isinstance(disabled, list) or not all(isinstance(item, str) for item in disabled):
         raise ValueError("Unexpected launch settings")
     return set(disabled)
@@ -88,5 +96,23 @@ def main(parent, selected):
     return 1
 
 
+def check_browser(parent):
+    deadline = time.monotonic() + 150
+    while os.getppid() == parent and time.monotonic() < deadline:
+        try:
+            status = request_local(Path.home() / ".config/orca", "status.get")
+            if {"browser.headless.v1", "browser.screencast.v1"} <= set(status["capabilities"]):
+                print("[orca-ade] Orca browser streaming ready")
+                return 0
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+        time.sleep(2)
+    if os.getppid() == parent:
+        print("[orca-ade] WARNING: browser streaming unavailable. Check sandbox support.")
+    return 1
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--browser":
+        sys.exit(check_browser(int(sys.argv[2])))
     sys.exit(main(int(sys.argv[1]), set(sys.argv[2:])))

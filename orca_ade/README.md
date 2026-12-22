@@ -2,7 +2,9 @@
 
 Run the Orca server on your Home Assistant host. Pair the Orca desktop or
 mobile client to work on projects in `/share/projects` or maintain your Home
-Assistant configuration with coding agents. The server has no browser UI.
+Assistant configuration with coding agents. The optional [Orca browser](DOCS.md#experimental-orca-browser)
+streams web pages to the paired mobile app while the desktop is off. The
+server has no web interface for connecting to Orca.
 Requires Home Assistant OS with Supervisor 2026.07.1 or later.
 
 **Before installing**, decide whether you trust the selected agents and

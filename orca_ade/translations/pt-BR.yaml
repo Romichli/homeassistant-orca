@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Mostrar link de pareamento ao iniciar
     description: Desative após o pareamento para evitar novos links no log. Os dispositivos pareados mantêm o acesso.
+  enable_browser:
+    name: Navegador Orca (experimental)
+    description: Baixa o navegador e transmite a tela para o celular. Reiniciar apaga os dados do navegador.
   mobile_pairing:
     name: Parear com celular
     description: Se o link aparecer ao iniciar, ative para obter um código QR para celular ou desative para obter um link para computador.

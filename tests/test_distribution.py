@@ -56,6 +56,20 @@ class Sources(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sources, "fetch") as fetch:
             fetch.side_effect = lambda url, path, sha, size: path.write_bytes(files[path.name])
             sources.collect([record], Path(tmp))
+            header = b"-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\n"
+            signature = (b"\n-----BEGIN PGP SIGNATURE-----\nVersion: GnuPG v1\n\n"
+                         b"fixture\n-----END PGP SIGNATURE-----\n")
+            files["src.dsc"] = header + desc + signature
+            sources.collect([record], Path(tmp))
+            for bad in (desc + b"Version: 1\n", desc + b"Source: test\n",
+                        desc.replace(b"Version: 1\n", b""), desc.replace(digest(tar).encode(), b"a" * 64)):
+                files["src.dsc"] = header + bad + signature
+                with self.assertRaises(ValueError):
+                    sources.collect([record], Path(tmp))
+            files["src.dsc"] = header + desc
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                sources.collect([record], Path(tmp))
+            files["src.dsc"] = header + desc + signature
             record["version"] = "2"
             with self.assertRaisesRegex(ValueError, "descriptor"):
                 sources.collect([record], Path(tmp))

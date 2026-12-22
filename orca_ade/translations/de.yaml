@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Kopplungslink beim Start anzeigen
     description: Nach dem Koppeln ausschalten, damit keine neuen Links im Protokoll erscheinen. Gekoppelte Geräte behalten den Zugriff.
+  enable_browser:
+    name: Orca-Browser (experimentell)
+    description: Lädt den Browser herunter und überträgt das Bild auf dein Smartphone. Ein Neustart löscht die Browserdaten.
   mobile_pairing:
     name: Mit Smartphone koppeln
     description: Wenn beim Start ein Link angezeigt wird, einschalten für einen Smartphone-QR-Code oder ausschalten für einen Desktop-Link.

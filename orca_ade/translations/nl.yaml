@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Koppellink tonen bij opstarten
     description: Zet dit na het koppelen uit om nieuwe links in het logboek te voorkomen. Gekoppelde apparaten houden toegang.
+  enable_browser:
+    name: Orca-browser (experimenteel)
+    description: Downloadt de browser en streamt het beeld naar je telefoon. Bij een herstart worden de browsergegevens gewist.
   mobile_pairing:
     name: Koppelen met een telefoon
     description: Zet dit aan voor een QR-code voor je telefoon of uit voor een desktoplink. Dit werkt alleen als de app bij het opstarten een koppellink toont.

@@ -4,6 +4,7 @@ from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -25,13 +26,17 @@ class Update(unittest.TestCase):
             if attr != "TARGET":
                 self.files.append(path)
             stack.enter_context(patch.object(updater, attr, path))
-        self.hashes = {"version": "999.0.0", "x64": "a" * 64, "arm64": "b" * 64}
+        self.hashes = {"version": "999.0.0", "x64": "a" * 64, "arm64": "b" * 64,
+                "browser": {"amd64": "c" * 64, "arm64": "d" * 64}}
         self.release = {"tag_name": "v999.0.0", "assets": []}
         self.sums = ""
         for arch in ("x64", "arm64"):
             name = f"orca-server-linux-{arch}.tar.gz"
             self.release["assets"].append({"name": name, "digest": "sha256:" + self.hashes[arch]})
             self.sums += f"{self.hashes[arch]}  {name}\n"
+        for arch, digest in self.hashes["browser"].items():
+            self.release["assets"].append({"name": f"orca-ide_999.0.0_{arch}.deb",
+                                           "digest": "sha256:" + digest})
         self.get = stack.enter_context(patch.object(updater, "get", side_effect=self.metadata))
         self.download = stack.enter_context(patch("urllib.request.urlopen", side_effect=self.checksum_file))
         self.current, self.app = updater.pins()
@@ -128,10 +133,42 @@ class Update(unittest.TestCase):
         self.run_update("v999.0.0", "--verify")
         self.get.assert_not_called()
 
+    def test_browser_assets_must_be_unique_and_pinned(self):
+        assets = self.release["assets"]
+        for invalid in [assets[:-1], assets + assets[-1:],
+                        assets[:-1] + [{**assets[-1], "digest": "sha256:wrong"}]]:
+            with patch.dict(self.release, assets=invalid), self.assertRaises(SystemExit):
+                self.run_update("v999.0.0", "--apply")
+        self.assertEqual(updater.pins(), (self.current, self.app))
+
+    def built_pins(self):
+        # Exercise the image's checksum assembly for normal and smoke builds.
+        docker = updater.DOCKERFILE.read_text().replace('\\\n', "")
+        command, = [line[4:] for line in docker.splitlines() if line.startswith("RUN jq ")]
+        command = command.replace("/tmp/server-pins.json", "orca-checksums.json")
+        command = command.replace("/orca-checksums.json", "runtime.json")
+        subprocess.run(["bash", "-ec", command], cwd=updater.CHECKSUMS.parent,
+                       env={"ORCA_DEFAULT_VERSION": "999.0.0", "PATH": "/usr/bin:/bin"}, check=True)
+        return json.loads((updater.CHECKSUMS.parent / "runtime.json").read_text())
+
+    def test_smoke_build_uses_proposed_browser_pins(self):
+        updater.CHECKSUMS.write_text(json.dumps(self.hashes))
+        self.assertEqual(self.built_pins(), self.hashes)
+
+    def test_approval_expects_server_only_checksum_file(self):
+        self.assertEqual(set(json.loads(updater.CHECKSUMS.read_text())), {"version", "x64", "arm64"})
+        docker = updater.DOCKERFILE.read_text()
+        for arch in ("amd64", "arm64"):
+            updater.DOCKERFILE.write_text(docker.replace("--arg browser_" + arch, "--arg missing"))
+            with self.assertRaises(SystemExit):
+                updater.pins()
+
     def test_bump_preserves_agent_pins(self):
         old_rows = updater.VERSIONS.read_text().splitlines()[-5:]
         self.run_update("v999.0.0", "--apply", "--expected-checksums", json.dumps(self.hashes))
-        self.assertEqual(json.loads(updater.CHECKSUMS.read_text()), self.hashes)
+        self.assertEqual(json.loads(updater.CHECKSUMS.read_text()),
+                         {k: v for k, v in self.hashes.items() if k != "browser"})
+        self.assertEqual(self.built_pins(), self.hashes)
         self.assertEqual(updater.pins(), ("999.0.0", "999.0.0-1"))
         self.assertEqual(old_rows, updater.VERSIONS.read_text().splitlines()[-5:])
         self.assertTrue(updater.CHANGELOG.read_text().startswith("# Changelog\n\n## 999.0.0-1\n"))

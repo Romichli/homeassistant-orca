@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: 起動時にペアリングリンクを表示
     description: ペアリング後にオフにすると、ログに新しいリンクが表示されなくなります。ペアリング済みの端末は引き続き接続できます。
+  enable_browser:
+    name: Orca ブラウザー（試験機能）
+    description: ブラウザーをダウンロードし、画面をスマートフォンに配信します。再起動するとブラウザーデータは消去されます。
   mobile_pairing:
     name: スマートフォンとのペアリング
     description: 起動時にリンクを表示する場合、オンでスマートフォン用の QR コード、オフでパソコン用のリンクが表示されます。

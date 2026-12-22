@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Başlangıçta eşleştirme bağlantısını göster
     description: Günlüğe yeni bağlantılar eklenmemesi için eşleştirmeden sonra kapatın. Eşleştirilen cihazların erişimi devam eder.
+  enable_browser:
+    name: Orca tarayıcısı (deneysel)
+    description: Tarayıcıyı indirir ve görüntüyü telefonunuza aktarır. Yeniden başlatıldığında tarayıcı verileri silinir.
   mobile_pairing:
     name: Telefonla eşleştirme
     description: Başlangıçta bağlantı gösteriliyorsa telefon için QR kodu almak üzere açın veya bilgisayar bağlantısı için kapatın.

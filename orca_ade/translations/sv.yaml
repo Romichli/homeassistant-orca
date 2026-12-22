@@ -11,6 +11,9 @@ configuration:
   show_pairing_on_start:
     name: Visa parkopplingslänk vid start
     description: Stäng av efter parkoppling för att undvika nya länkar i loggen. Parkopplade enheter behåller åtkomsten.
+  enable_browser:
+    name: Orca-webbläsare (experimentell)
+    description: Hämtar webbläsaren och strömmar bilden till telefonen. Webbläsardata raderas vid omstart.
   mobile_pairing:
     name: Parkoppla med telefon
     description: Om länken visas vid start, slå på för en QR-kod till telefonen eller stäng av för en länk till datorn.
