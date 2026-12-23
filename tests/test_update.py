@@ -56,11 +56,20 @@ class Update(unittest.TestCase):
 
     def test_reject_missing_duplicate_or_tagged_image(self):
         manifest = updater.CONFIG.read_text()
-        image = 'image: "ghcr.io/rboeters/homeassistant-orca"'
+        image = f'image: "{updater.image_for(self.app)}"'
         for invalid in ("", image + "\n" + image, image[:-1] + ':latest"', 'image: "other"'):
             updater.CONFIG.write_text(manifest.replace(image, invalid))
             with self.subTest(invalid=invalid), self.assertRaises(SystemExit):
                 updater.pins()
+
+    def test_image_transition_is_limited_to_the_imported_version(self):
+        self.assertEqual(updater.image_for("1.4.320-1"), "ghcr.io/rboeters/homeassistant-orca")
+        self.assertEqual(updater.image_for("1.4.320-2"), "ghcr.io/romichli/homeassistant-orca")
+        self.run_update("v999.0.0", "--apply")
+        self.assertIn('image: "ghcr.io/romichli/homeassistant-orca"', updater.CONFIG.read_text())
+        updater.CONFIG.write_text(updater.CONFIG.read_text().replace("ghcr.io/romichli/", "ghcr.io/rboeters/"))
+        with self.assertRaises(SystemExit):
+            updater.pins()
 
     def test_check_is_read_only(self):
         before = [file.read_bytes() for file in self.files]

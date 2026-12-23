@@ -36,7 +36,8 @@ class ReleaseWorkflows(unittest.TestCase):
 
     def test_only_published_images_are_used_and_automatic_jobs_cannot_push(self):
         manifest = yaml.safe_load((ROOT / "orca_ade/config.yaml").read_text())
-        self.assertEqual(manifest["image"], "ghcr.io/rboeters/homeassistant-orca")
+        owner = "rboeters" if manifest["version"] == "1.4.320-1" else "romichli"
+        self.assertEqual(manifest["image"], f"ghcr.io/{owner}/homeassistant-orca")
         for name in ("validate", "auto-update", "build"):
             with self.subTest(name=name):
                 source = (WORKFLOWS / f"{name}.yaml").read_text()

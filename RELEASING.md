@@ -15,7 +15,7 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
   issue forms and security contact before each release.
 - Check the repository description and topics. Keep default workflow
   permissions read-only and workflow approval of pull requests disabled.
-  Keep the [branch ruleset](https://github.com/rboeters/homeassistant-orca/rules)
+  Keep the [branch ruleset](https://github.com/Romichli/homeassistant-orca/rules)
   blocking deletion and force pushes on `main`. Check that the
   publisher can still push a fast-forward commit and tag and delete its own
   `release-candidate/` or `orca-ci/` branch before requiring further protections.
@@ -27,11 +27,28 @@ containers. See [repository conventions](AGENTS.md) before changing settings.
 ## Release order
 
 Home Assistant reads `orca_ade/config.yaml` on `main` and pulls the app version
-from [GHCR](https://github.com/rboeters/homeassistant-orca/pkgs/container/homeassistant-orca).
+from [GHCR](https://github.com/Romichli/homeassistant-orca/pkgs/container/homeassistant-orca).
 Keep the [multi-platform image name](https://developers.home-assistant.io/docs/apps/publishing/)
 free of tags and architecture placeholders. Never merge a new app version
 into `main` before its versioned image is available for both platforms.
 The GitHub release tag identifies the tested source commit.
+
+## First Romichli release
+
+The imported catalog keeps the verified original image for 1.4.320-1.
+Every subsequent candidate must set the untagged image to
+`ghcr.io/romichli/homeassistant-orca`. The upstream updater does this
+automatically. Use a separate revision for unrelated pending features.
+Historical releases document original builds and link to their original
+sources. Never republish those version tags as new images.
+
+Before preparation, confirm the organization permits package creation,
+the production environment is protected and both review inputs are configured.
+A new GHCR package may initially be private. If anonymous pulls fail after
+the approved upload, inspect the package, its repository association and
+Actions access. Have the package administrator make the reviewed package
+public before retrying the same failed job under production review.
+Keep the catalog unchanged until both anonymous downloads pass.
 
 ## App-only revisions
 

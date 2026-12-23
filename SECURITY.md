@@ -6,7 +6,7 @@ through Orca ADE. Ordinary installation problems belong in a bug report.
 
 ## Contact the maintainer privately
 
-1. Open the repository's [Security tab](https://github.com/rboeters/homeassistant-orca/security).
+1. Open the repository's [Security tab](https://github.com/Romichli/homeassistant-orca/security).
    If **Report a vulnerability** is available, use it to start a private report.
 2. If the button is missing, use an existing private channel with the
    maintainer. If you have none, open an issue titled **Request for a private

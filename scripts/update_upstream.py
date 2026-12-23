@@ -81,6 +81,12 @@ def verify_checksums(version: str) -> None:
     sys.exit("Missing, malformed or inconsistent orca-checksums.json")
 
 
+def image_for(app: str) -> str:
+    # Preserve the last verified catalog entry until the first approved publication.
+    owner = "rboeters" if app == "1.4.320-1" else "romichli"
+    return f"ghcr.io/{owner}/homeassistant-orca"
+
+
 def pins() -> tuple[str, str]:
     docker = DOCKERFILE.read_text()
     current = single(r"^ARG ORCA_VERSION=(.*)$", docker)
@@ -89,9 +95,9 @@ def pins() -> tuple[str, str]:
     ):
         sys.exit("Invalid or misplaced ORCA_VERSION pin")
     manifest = CONFIG.read_text()
-    if single(r"^image:(.*)$", manifest) != ' "ghcr.io/rboeters/homeassistant-orca"':
-        sys.exit("Expected the public multi-platform image without a tag")
     app = single(r'^version: "([^"]+)"$', manifest)
+    if single(r"^image:(.*)$", manifest) != f' "{image_for(app)}"':
+        sys.exit("Expected the public multi-platform image without a tag")
     row = single(r"^\| Orca server \| `stablyai/orca` \| `([^`]+)` \|$", VERSIONS.read_text())
     if row != current or not re.fullmatch(re.escape(current) + r"-[1-9][0-9]*", app):
         sys.exit("Inconsistent Dockerfile, config.yaml or VERSIONS.md")
@@ -112,7 +118,8 @@ def apply(current: str, app: str, latest: str, checksums: dict) -> None:
     server = {key: checksums[key] for key in ("version", *ARCHES)}
     CHECKSUMS.write_text(json.dumps(server, indent=2) + "\n")
     VERSIONS.write_text(versions)
-    CONFIG.write_text(CONFIG.read_text().replace(f'version: "{app}"', f'version: "{new}"', 1))
+    manifest = CONFIG.read_text().replace(f'version: "{app}"', f'version: "{new}"', 1)
+    CONFIG.write_text(manifest.replace(f'image: "{image_for(app)}"', f'image: "{image_for(new)}"', 1))
     docker = DOCKERFILE.read_text().replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1)
     for arch, digest in checksums["browser"].items():
         docker = re.sub(rf"(--arg browser_{arch} )[0-9a-f]{{64}}", r"\g<1>" + digest, docker)

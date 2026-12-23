@@ -49,7 +49,8 @@ log messages, workflow strings and new changelog entries must be **English**.
    `workflow_call` with the bump commit SHA as `ref` (never rely on a
    `GITHUB_TOKEN` tag push to trigger a workflow). Pin external actions to
    full commit SHAs and record the corresponding version in a comment.
-8. **Prebuilt images**: keep `image: "ghcr.io/rboeters/homeassistant-orca"`
+8. **Prebuilt images**: use `image: "ghcr.io/romichli/homeassistant-orca"`
+   for new releases. Keep the original public image only for 1.4.320-1. Keep image names
    untagged. Never advance the catalog to a version without verified anonymous
    downloads for both architectures. Only the environment-protected
    `publish-image.yaml` workflow may request package write access, log in to

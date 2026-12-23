@@ -6,7 +6,7 @@ description: >-
   Independent community app for the headless Orca server. Pair a desktop or
   mobile client to manage Home Assistant with your selected coding agents.
   Requires administrator access to Home Assistant.
-url: https://github.com/rboeters/homeassistant-orca
+url: https://github.com/Romichli/homeassistant-orca
 arch:
   - amd64
   - aarch64
