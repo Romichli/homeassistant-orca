@@ -39,6 +39,17 @@ for Debian sources, inventories, notices and build materials. Verify SHA-256 \`$
 
 <!-- Approved distribution $APPROVED -->
 EOF
+# Reinspect both sealed images and corresponding sources with trusted main
+# before the first irreversible step. Keep the identity out of subprocesses.
+python3 -m scripts.check_release_privacy notes "$notes"
+for arch in amd64 arm64; do
+  sealed="$RUNNER_TEMP/approved/review-$arch/candidate.tar.age"
+  image="$RUNNER_TEMP/$arch.tar"
+  printf '%s\n' "$IDENTITY" | age -d -i - -o "$image" "$sealed"
+  test "$(sha256sum "$image" | cut -d' ' -f1)" = "$(jq -er --arg arch "$arch" '.images[$arch].archive_sha256' "$review")"
+  python3 -m scripts.check_release_privacy image "$image" --arch "$arch" --commit "$candidate"
+done
+python3 -m scripts.check_release_privacy publish "$archive" --commit "$candidate"
 if git rev-parse --verify -q "refs/tags/v$VER" >/dev/null; then
   test "$(git rev-parse "v$VER^{commit}")" = "$candidate"
 else

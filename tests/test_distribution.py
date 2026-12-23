@@ -239,6 +239,7 @@ class Promotion(unittest.TestCase):
             archive = self.root / "approved" / ("review-" + arch) / "candidate.tar.age"
             archive.parent.mkdir()
             archive.write_bytes(arch.encode())
+            (self.root / (arch + ".tar")).write_bytes(arch.encode())
             self.review["images"][arch] = dict(archive_sha256=digest(arch.encode()),
                                                index="sha256:" + digest(b"index"))
 
@@ -263,7 +264,7 @@ class Promotion(unittest.TestCase):
     def test_corrupted_public_sources_and_image_archives(self):
         self.review["sources_sha256"] = digest(b"replacement")
         self.assertNotEqual(self.verify(), 0)
-        self.assertFalse((self.root / "amd64.tar").exists())
+        self.assertEqual((self.root / "amd64.tar").read_bytes(), b"amd64")
         self.review["sources_sha256"] = digest(b"sources")
         self.review["images"]["arm64"]["archive_sha256"] = "0"*64
         self.assertNotEqual(self.verify(), 0)
