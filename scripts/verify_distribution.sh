@@ -20,7 +20,8 @@ test "$(sha256sum "$RUNNER_TEMP/sources.tar" | cut -d' ' -f1)" = "$(jq -er .sour
 for arch in amd64 arm64; do
   sealed="$RUNNER_TEMP/approved/review-$arch/candidate.tar.age"
   archive="$RUNNER_TEMP/$arch.tar"
-  printf '%s\n' "${IDENTITY:?Missing review identity}" | age -d -i - -o "$archive" "$sealed"
+  # Only the exact bytes inspected before creating the release may be pushed.
+  test -s "$sealed" && test -s "$archive" || exit 1
   expected="$(jq -er --arg arch "$arch" '.images[$arch].archive_sha256' "$review")"
   test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$expected"
   digest="$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)"

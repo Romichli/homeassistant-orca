@@ -20,6 +20,7 @@ cp debian/sources.json distribution/
 git -c safe.directory="$PWD" archive --format=tar "$EXPECTED_SHA" orca_ade scripts > build-materials.tar
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf sources.tar \
   debian build-materials.tar review-{amd64,arm64}/{image.json,debian.tsv,inventory.json,sbom.spdx.json}
+python3 -m scripts.check_release_privacy sources sources.tar --commit "$EXPECTED_SHA"
 sealed=false
 bash scripts/seal_review.sh sources.tar distribution/sources.tar.age
 if [[ -n "${RECIPIENT:-}" ]]; then

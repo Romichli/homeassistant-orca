@@ -127,6 +127,27 @@ version, commit, image digests and review hash. A scheduled check without
 a new candidate does not request approval. Check the commit, changelog,
 source coverage and both image digests before approving.
 
+### Release metadata and privacy
+
+Buildx builders omit the raw GitHub event with
+`driver-opts: provenance-add-gha=false`. Keep SPDX and SLSA provenance enabled.
+A raw event can contain private contact information even on a public project.
+Never publish an unchecked container index, platform tag or source archive.
+
+The release privacy check runs before artifact upload and again from trusted
+main before tagging or creating a prerelease. It checks the OCI metadata,
+attestation subjects, source archive members, nested project files and notes.
+Third-party Debian sources must still match signed indexes at publication.
+This can require a new preparation when the mirrors change. The publisher
+rechecks the approved archive hashes before registry login.
+
+Treat new package contact lists, changed notices, images and unfamiliar
+attestation formats as review items. Inspect them privately before changing
+any reviewed digest in `scripts/check_release_privacy.py`. Do not remove
+required attribution. These checks complement the distribution review.
+They do not detect every secret, inspect arbitrary encoded data or establish
+that all software inside binary layers is safe.
+
 ### Prepare and inspect
 
 1. Use the successful upstream preparation or the manual app-only run.

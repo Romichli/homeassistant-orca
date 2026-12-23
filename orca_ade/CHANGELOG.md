@@ -1,8 +1,13 @@
 # Changelog
 
-## 1.4.320-2
+## 1.4.320-3
 
 - Enable **Local speech models** to transcribe phone dictation on the Home Assistant host with Whisper, Parakeet or SenseVoice. The option is off by default. Choose models to download in the mobile app. Backups exclude the recognizer and downloaded models.
+
+## 1.4.320-2
+
+- Switch the prebuilt amd64 and arm64 images to the Romichli registry namespace. Orca stays at 1.4.320.
+- Keep SPDX and SLSA evidence and check release metadata before publication. See the [migration guide](https://github.com/Romichli/homeassistant-orca/blob/main/MIGRATION.md) before changing Home Assistant repositories.
 
 ## 1.4.320-1
 

@@ -11,14 +11,15 @@ fi
 ADDR="$(ip -4 addr show scope global | awk '/inet /{split($2,a,"/"); print a[1]; exit}')"
 ADDR="${ADDR:-127.0.0.1}"
 browser=false
+speech=false
 case "${1:-}" in
   "") show_pairing=true ;;
-  --no-pairing) show_pairing=false ;;
+  --no-pairing) show_pairing=false; speech=true ;;
   --browser) show_pairing=false; browser=true ;;
   *) echo "Unexpected smoke test mode" >&2; exit 1 ;;
 esac
-jq -n --arg addr "$ADDR" --argjson show "$show_pairing" --argjson browser "$browser" \
-  '{pairing_address:$addr,show_pairing_on_start:$show,mobile_pairing:true,enable_browser:$browser,install_agents:[]}' > /data/options.json
+jq -n --arg addr "$ADDR" --argjson show "$show_pairing" --argjson browser "$browser" --argjson speech "$speech" \
+  '{pairing_address:$addr,show_pairing_on_start:$show,mobile_pairing:true,enable_browser:$browser,enable_local_speech:$speech,install_agents:[]}' > /data/options.json
 LOG="$(mktemp)"
 cleanup() {
   if [ -n "${PID:-}" ]; then
@@ -71,6 +72,17 @@ for _ in $(seq 1 120); do
         grep -Eq 'Mobile pairing QR:|Pairing URL:|Web client URL:' "$LOG"; then
       echo "Could not confirm that startup pairing was disabled." >&2
       exit 1
+    fi
+    # Exercise native loading on both architectures without downloading any models.
+    if [ "$speech" = true ]; then
+      grep -q 'local speech recognizer ready' "$LOG"
+      node --input-type=module -e '
+        const speech = await import("/data/orca-speech/node_modules/transcribe-cpp/dist/index.js");
+        await speech.initialize();
+      '
+      echo "Local speech recognizer initialized"
+    else
+      test ! -e /data/orca-speech
     fi
     if [ "$browser" = true ]; then
       grep -q 'Orca browser streaming ready' "$LOG" || { sleep 2; continue; }

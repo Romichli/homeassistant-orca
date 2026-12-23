@@ -174,7 +174,27 @@ esac''',
         (dist / "sources.tar.age").write_bytes(b"fixture")
         self.review = dict(commit=self.env["GITHUB_SHA"], run="42", sealed=True, version="1.2.3-1",
                            sources_sha256=hashlib.sha256(b"fixture").hexdigest(), images={"amd64": {}, "arm64": {}})
+        # These lifecycle tests use tiny stand-ins for decrypted tar files.
+        # The dedicated privacy tests exercise real archive parsing.
+        (self.root / "scripts/check_release_privacy.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "sys.exit(int(Path('block-' + sys.argv[1]).exists()))\n")
+        for arch in self.review["images"]:
+            path = self.root / "approved" / ("review-" + arch)
+            path.mkdir()
+            (path / "candidate.tar.age").write_bytes(arch.encode())
+            self.review["images"][arch]["archive_sha256"] = hashlib.sha256(arch.encode()).hexdigest()
         self.approve()
+
+    def test_privacy_failure_prevents_even_tag_creation(self):
+        (self.root / "allow-release").touch()
+        for kind in ("image", "publish", "notes"):
+            flag = self.root / ("block-" + kind)
+            flag.touch()
+            self.publish(False)
+            flag.unlink()
+            self.assertNotIn("refs/tags/", self.git("ls-remote", "--refs", "origin"))
+            self.assertFalse((self.root / "released").exists())
 
     def approve(self):
         data = json.dumps(self.review).encode()
