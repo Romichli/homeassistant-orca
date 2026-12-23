@@ -2,7 +2,7 @@
 
 Describe the problem, the change and any steps needed during an upgrade.
 Link the issue if there is one. For vulnerabilities, follow the
-[security policy](https://github.com/rboeters/homeassistant-orca/blob/main/SECURITY.md).
+[security policy](https://github.com/Romichli/homeassistant-orca/blob/main/SECURITY.md).
 
 ## How did you test it?
 

@@ -13,7 +13,7 @@ or later** and a desktop or mobile [Orca client](https://orca.dev/).
 Supervisor provides the app's own `/config` folder through the
 [`app_config` mapping](https://github.com/home-assistant/supervisor/releases/tag/2026.07.1).
 Use the Orca client to connect and open [browser tabs](#experimental-orca-browser).
-The server needs outbound internet for its first downloads. See the [installation guide](https://github.com/rboeters/homeassistant-orca#install)
+The server needs outbound internet for its first downloads. See the [installation guide](https://github.com/Romichli/homeassistant-orca#install)
 if you are reading this before installation.
 
 Review the [permissions](#security) and make a backup. Agents have administrator
@@ -25,7 +25,8 @@ files. AppArmor is disabled. Keep Protection mode on. Never expose TCP port **67
 Supervisor downloads the versioned app image from GitHub Container Registry
 (`ghcr.io`). Update an existing installation on its own app page. If you already
 run the same version, you can wait for the next update. Keep the existing app
-and repository URL to preserve your data.
+and repository URL to preserve your data. Before switching to Romichli,
+follow the [migration and rollback guide](https://github.com/Romichli/homeassistant-orca/blob/main/MIGRATION.md).
 
 Allow several minutes for the image, server and agent downloads. Keep several
 GiB free for the image, npm cache and temporary copies during upgrades.
@@ -293,7 +294,7 @@ reachable LAN or Tailscale address.
   `orca pair --rotate` for desktop. Keep the replacement private.
   Rotation leaves paired devices connected. Turning startup pairing off
   leaves earlier links valid. If you suspect active misuse, stop the app
-  and follow the [security policy](https://github.com/rboeters/homeassistant-orca/blob/main/SECURITY.md).
+  and follow the [security policy](https://github.com/Romichli/homeassistant-orca/blob/main/SECURITY.md).
 
 Run these commands inside the app as the account running Orca. A local
 terminal on your laptop controls a different server.
@@ -343,7 +344,7 @@ survive an uninstall and can be shared over Samba. Terminals start in `$HOME` (`
   and are part of HA backups. The startup script logs variable names only.
 - With `git_snapshot: true`, the app makes local commits in `/homeassistant`
   at startup. It skips pending staged work and appends missing ignore rules
-  to `.gitignore` when the rule set changes. The [snapshot script](https://github.com/rboeters/homeassistant-orca/blob/main/orca_ade/scripts/snapshot.sh)
+  to `.gitignore` when the rule set changes. The [snapshot script](https://github.com/Romichli/homeassistant-orca/blob/main/orca_ade/scripts/snapshot.sh)
   also excludes matching paths directly from staging, including tracked files
   and files re-included by nested ignore rules. Examples include `secrets.yaml`,
   `.storage`, `.git-credentials`, `.netrc`, `.npmrc` and common private key files.
@@ -364,7 +365,7 @@ survive an uninstall and can be shared over Samba. Terminals start in `$HOME` (`
   individual files after extraction. The image build also checks the
   SHA-256 digest of the Home Assistant CLI.
 - The app installs exact npm versions of the selected CLIs and, for Pi, the
-  initial extensions. See [install-agents.sh](https://github.com/rboeters/homeassistant-orca/blob/main/orca_ade/scripts/install-agents.sh)
+  initial extensions. See [install-agents.sh](https://github.com/Romichli/homeassistant-orca/blob/main/orca_ade/scripts/install-agents.sh)
   for versions and allowed installation scripts. Managed installs disable npm
   install scripts for Pi and Codex. For OpenCode and Claude Code, npm rejects
   the installation if a package outside the approved
@@ -412,7 +413,7 @@ installs in `/data/orca/.pi-defaults-offered` so removed defaults stay removed.
 
 For a bug report, give the app revision, host architecture and steps using
 sample data. Keep logs, screenshots, QR codes and configuration files private.
-Follow the [security policy](https://github.com/rboeters/homeassistant-orca/blob/main/SECURITY.md)
+Follow the [security policy](https://github.com/Romichli/homeassistant-orca/blob/main/SECURITY.md)
 for vulnerabilities.
 
 ## Versioning
@@ -425,7 +426,7 @@ at revision 1. App-only changes increment the revision.
 
 This independent community app is not affiliated with or endorsed by Stably AI,
 the Open Home Foundation or the agent vendors. The MIT license covers the
-wrapper. See the [third-party notices](https://github.com/rboeters/homeassistant-orca/blob/main/orca_ade/licenses/README.md) for software in the image and
+wrapper. See the [third-party notices](https://github.com/Romichli/homeassistant-orca/blob/main/orca_ade/licenses/README.md) for software in the image and
 packages downloaded on your host. [Orca online services](https://orca.dev/terms),
 including Relay, have separate terms.
 

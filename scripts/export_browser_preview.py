@@ -17,7 +17,8 @@ PORT = 6769
 def local_file(name, data):
     if name == "config.yaml":
         manifest = yaml.safe_load(data)
-        if (manifest.pop("image") != "ghcr.io/rboeters/homeassistant-orca"
+        owner = "rboeters" if manifest["version"] == "1.4.320-1" else "romichli"
+        if (manifest.pop("image") != f"ghcr.io/{owner}/homeassistant-orca"
                 or manifest["slug"] != "orca_ade" or manifest["ports"] != {"6768/tcp": 6768}):
             raise ValueError("Check upstream app identity and network settings")
         manifest.update(name=TITLE, slug=SLUG, stage="experimental", boot="manual",
