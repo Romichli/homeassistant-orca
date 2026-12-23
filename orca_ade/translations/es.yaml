@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Navegador de Orca (experimental)
     description: Descarga el navegador y transmite la imagen a tu teléfono. Los datos del navegador se borran al reiniciar.
+  enable_local_speech:
+    name: Modelos de voz locales
+    description: Instala un reconocedor de voz en el dispositivo (unos 70 MB) para que Whisper, Parakeet y otros modelos de dictado locales aparezcan en la app. Los archivos de los modelos se descargan después desde la app.
   mobile_pairing:
     name: Vinculación móvil
     description: Si se muestra el enlace al iniciar, activa esta opción para un código QR de móvil o desactívala para un enlace de escritorio.

@@ -566,6 +566,7 @@ EOF""")
     def test_invalid_pairing_option_fails_before_install(self):
         self.executable(self.root / "install-orca.sh", 'touch "$HOME/installed"')
         for options in (dict(enable_browser="true"), dict(enable_browser=None),
+                        dict(enable_local_speech="true"), dict(enable_local_speech=None),
                         dict(show_pairing_on_start="false"), dict(show_pairing_on_start=None),
                         dict(mobile_pairing="false"), dict(extra_args=["--no-pairing=false"]),
                         dict(extra_args=["--"]), dict(pairing_address="--json"),
@@ -574,6 +575,33 @@ EOF""")
                 (self.root / "data/options.json").write_text(json.dumps({**self.options, **options}))
                 self.command("bash", self.entry, success=False)
                 self.assertFalse((self.root / "data/orca/installed").exists())
+
+    def test_local_speech_only_exposed_after_successful_opt_in(self):
+        installer = self.root / "opt/orca-ha/scripts/install-speech.sh"
+        self.executable(installer, """
+[[ -z "${SUPERVISOR_TOKEN+x}" && -z "${NPM_CONFIG_PREFIX+x}" ]]
+touch "$HOME/speech-installed"
+""")
+        self.executable(self.root / "data/orca-server/bin/orca-ide", """
+printf '%s\\n' "${ORCA_SPEECH_RECOGNIZER_DIR-unset}" > "$HOME/speech-dir"
+""")
+        home = self.root / "data/orca"
+        installed = home / "speech-installed"
+        exposed = home / "speech-dir"
+        self.env["ORCA_SPEECH_RECOGNIZER_DIR"] = "/inherited"
+        self.options["env_vars"].append(dict(name="ORCA_SPEECH_RECOGNIZER_DIR", value="/override"))
+        self.start()
+        self.assertFalse(installed.exists())
+        self.assertEqual(exposed.read_text().strip(), "unset")
+
+        self.options["enable_local_speech"] = True
+        self.start()
+        self.assertTrue(installed.exists())
+        self.assertEqual(exposed.read_text().strip(), str(self.root / "data/orca-speech/node_modules"))
+
+        self.executable(installer, "exit 1")
+        self.assertTrue(any("Local speech unavailable" in line for line in self.start()))
+        self.assertEqual(exposed.read_text().strip(), "unset")
 
     def test_entrypoint_restores_server_with_same_flags_and_home(self):
         server = self.root / "data/orca-server"
@@ -612,7 +640,8 @@ cp "$(command -v launcher)" "$2/bin/orca-ide"
         (home / "session").write_text("saved")
         self.start()
         excluded = ["orca-server", "orca-server.previous", "orca-server.install.Abc123XY",
-                    "orca/.npm-global", "orca/.cache", "orca/.npm/_cacache", "orca/.npm/_logs"]
+                    "orca/.npm-global", "orca/.cache", "orca/.npm/_cacache", "orca/.npm/_logs",
+                    "orca-speech", "orca/.config/orca/speech-models"]
         for path in excluded:
             (self.root / "data" / path).mkdir(parents=True, exist_ok=True)
         backup = self.root / "backup"

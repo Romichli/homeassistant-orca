@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca ブラウザー（試験機能）
     description: ブラウザーをダウンロードし、画面をスマートフォンに配信します。再起動するとブラウザーデータは消去されます。
+  enable_local_speech:
+    name: ローカル音声モデル
+    description: 端末内で動作する音声認識（約70 MB）をインストールし、Whisper、Parakeetなどのローカル文字起こしモデルをアプリに表示します。モデルファイルは後でアプリからダウンロードされます。
   mobile_pairing:
     name: スマートフォンとのペアリング
     description: 起動時にリンクを表示する場合、オンでスマートフォン用の QR コード、オフでパソコン用のリンクが表示されます。

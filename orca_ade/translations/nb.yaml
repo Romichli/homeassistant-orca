@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca-nettleser (eksperimentell)
     description: Laster ned nettleseren og strømmer skjermen til telefonen. Nettleserdata slettes ved omstart.
+  enable_local_speech:
+    name: Lokale talemodeller
+    description: Installerer talegjenkjenning på enheten (ca. 70 MB), slik at Whisper, Parakeet og andre lokale dikteringsmodeller vises i appen. Modellfilene lastes ned senere fra appen.
   mobile_pairing:
     name: Koble til en telefon
     description: Hvis lenken vises ved oppstart, slå på for en QR-kode til telefonen eller av for en lenke til datamaskinen.

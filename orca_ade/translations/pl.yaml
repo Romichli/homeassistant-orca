@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Przeglądarka Orca (eksperymentalna)
     description: Pobiera przeglądarkę i przesyła obraz na telefon. Ponowne uruchomienie usuwa dane przeglądarki.
+  enable_local_speech:
+    name: Lokalne modele mowy
+    description: Instaluje rozpoznawanie mowy na urządzeniu (około 70 MB), aby Whisper, Parakeet i inne lokalne modele dyktowania pojawiały się w aplikacji. Pliki modeli są pobierane później z aplikacji.
   mobile_pairing:
     name: Parowanie z telefonem
     description: Jeśli link jest wyświetlany przy uruchomieniu, włącz, aby uzyskać kod QR dla telefonu, lub wyłącz, aby uzyskać link dla komputera.

@@ -79,6 +79,7 @@ configuration. Agents still have [administrator access](#security).
 | `pairing_address` | `auto` | Use a host IPv4 address from Supervisor, preferring the primary interface. If unavailable, the server starts without a link. Set a reachable LAN or Tailscale IP manually. |
 | `show_pairing_on_start` | `true` | Create a pairing link in the startup log. Turn off after pairing to start with `--no-pairing` and skip address detection. |
 | `enable_browser` | `false` | Download the verified Electron package for [browser streaming](#experimental-orca-browser) to a paired phone. Restarting clears the browser profile. |
+| `enable_local_speech` | `false` | Install the recognizer (about 70 MB) for [local speech models](#local-speech-models) such as Whisper and Parakeet. |
 | `mobile_pairing` | `true` | Choose a phone QR code and link (on) or a desktop link (off) when startup pairing is enabled. |
 | `install_agents` | `[opencode, pi, codex]` | Agent CLIs to install and enable in Orca. Add `claude` for Claude Code. |
 | `git_snapshot` | `false` | Commit changes in `/homeassistant` at app startup. Review files for embedded secrets first. |
@@ -148,6 +149,27 @@ The bundled `agent-browser --session` command starts a separate daemon
 and looks for its own Chrome. Its debug log may report a socket bind
 failure before Chrome is even selected. The managed browser uses a private
 display. Leave `DISPLAY` unset and let Orca call `browser-launcher` internally.
+
+## Local speech models
+
+Orca can transcribe phone dictation on the Home Assistant host. The
+`enable_local_speech` option is off by default.
+
+1. Allow about 70 MB for the recognizer and 46–886 MB for each model.
+2. In **Configuration**, enable **Local speech models**. Save and restart.
+   The app installs the pinned transcribe-cpp recognizer and native libraries
+   in `/data/orca-speech`.
+3. In the Orca mobile app, open dictation settings and choose a local model
+   such as Whisper Tiny, Parakeet or SenseVoice. Orca downloads the selected
+   model to `/data/orca/.config/orca/speech-models` on the host.
+
+Start with Whisper Tiny on slower hosts. Transcription uses the CPU and
+larger models can take longer. If installation fails, Orca starts without
+local speech and retries on the next start.
+
+Disabling the option keeps downloaded files on disk. Backups exclude both
+the recognizer and models. After a restore, the app reinstalls the recognizer
+if enabled. Download your chosen models again in the mobile app.
 
 ## Backup and recovery
 
@@ -317,8 +339,9 @@ without opening a router port.
 
 The app backup excludes `/data/orca-server`, its rollback and temporary
 upgrade directories, global npm installs (`~/.npm-global`), `~/.cache`,
-`~/.npm/_cacache` and `~/.npm/_logs`. These exclusions apply only at those
-locations. A project under `~/projects/orca-server` or a skill under
+`~/.npm/_cacache`, `~/.npm/_logs`, `/data/orca-speech` and
+`~/.config/orca/speech-models`. These exclusions apply only at those locations.
+A project under `~/projects/orca-server` or a skill under
 `/config/skills/orca-server` stays in the app backup. A new backup is needed
 to include files that older backups omitted.
 

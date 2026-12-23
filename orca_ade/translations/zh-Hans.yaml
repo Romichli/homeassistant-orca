@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca 浏览器（实验性）
     description: 下载浏览器并将画面传输到手机。重启会清除浏览器数据。
+  enable_local_speech:
+    name: 本地语音模型
+    description: 安装设备端语音识别（约 70 MB），以便 Whisper、Parakeet 等本地听写模型显示在应用中。模型文件稍后从应用中下载。
   mobile_pairing:
     name: 手机配对
     description: 如果启动时显示配对链接，开启此项可获取手机二维码，关闭则获取桌面端链接。
