@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.320-2
+
+- Publish the app image under Romichli. Existing installations should follow the [migration guide](https://github.com/Romichli/homeassistant-orca/blob/main/MIGRATION.md) before switching repositories.
+
 ## 1.4.320-1
 
 - Update to [Orca 1.4.320](https://github.com/stablyai/orca/releases/tag/v1.4.320).
