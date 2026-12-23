@@ -72,9 +72,10 @@ class Documentation(unittest.TestCase):
     def test_home_assistant_install_buttons(self):
         repository = yaml.safe_load((ROOT / "repository.yaml").read_text())
         url = repository["url"]
-        self.assertEqual(url, "https://github.com/rboeters/homeassistant-orca")
+        self.assertEqual(url, "https://github.com/Romichli/homeassistant-orca")
         self.assertEqual(CONFIG["url"], url)
-        self.assertEqual(CONFIG["image"], "ghcr.io/rboeters/homeassistant-orca")
+        owner = "rboeters" if CONFIG["version"] == "1.4.320-1" else "romichli"
+        self.assertEqual(CONFIG["image"], f"ghcr.io/{owner}/homeassistant-orca")
         # Supervisor derives the repository ID from the exact lowercased URL.
         prefix = hashlib.sha1(url.lower().encode(), usedforsecurity=False).hexdigest()[:8]
         expected = [

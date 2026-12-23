@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        For vulnerabilities, follow the [security policy](https://github.com/rboeters/homeassistant-orca/blob/main/SECURITY.md).
+        For vulnerabilities, follow the [security policy](https://github.com/Romichli/homeassistant-orca/blob/main/SECURITY.md).
         Never paste logs, credentials, QR codes, pairing links, IP addresses, configuration files or screenshots.
   - type: input
     id: versions
