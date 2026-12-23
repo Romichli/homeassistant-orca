@@ -1,0 +1,70 @@
+name: Inspect sealed migration
+run-name: Inspect migration ${{ inputs.candidate }}
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exact local candidate commit to inspect
+        required: true
+        type: string
+      encryption_key:
+        description: GitHub production public encryption key matching the reviewed pin
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: inspect-migration
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'Romichli/homeassistant-orca' &&
+      github.ref == 'refs/heads/main' && github.actor_id == '13900396' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CANDIDATE: ${{ inputs.candidate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install distribution tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age python3-nacl gpgv debian-archive-keyring
+      - name: Create the disposable recipient in a network namespace
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: /usr/bin/python3 -m scripts.migration_session begin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recipient
+          path: ${{ runner.temp }}/recipient.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Verify the exact sealed preparation from trusted main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: /usr/bin/python3 -m scripts.migration_session inspect
+      - name: Remove the short-lived identity from memory storage
+        if: always()
+        run: rm -f -- "/dev/shm/review-$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inspection
+          path: ${{ runner.temp }}/inspection.json
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: handoff
+          path: ${{ runner.temp }}/handoff.json
+          retention-days: 1
+          if-no-files-found: error

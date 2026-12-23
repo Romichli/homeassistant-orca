@@ -28,6 +28,7 @@ jobs:
       contents: read
       actions: read
     outputs:
+      inspection: ${{ steps.evidence.outputs.inspection }}
       approved: ${{ steps.review.outputs.digest }}
       candidate: ${{ steps.review.outputs.candidate }}
       version: ${{ steps.review.outputs.version }}
@@ -43,6 +44,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/review_candidate.sh
+      - name: Require independent evidence for the registry migration
+        id: evidence
+        if: steps.review.outputs.version == '1.4.320-2'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_SHA: ${{ steps.review.outputs.candidate }}
+        run: python3 -m scripts.session_proof verify
 
   publish:
     name: Publish ${{ needs.review.outputs.version }} from run ${{ github.event.workflow_run.id }}
@@ -72,18 +80,33 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/review_candidate.sh
+      - name: Recheck the approved migration evidence before using its identity
+        if: needs.review.outputs.version == '1.4.320-2'
+        id: recheck
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INSPECTION: ${{ needs.review.outputs.inspection }}
+        run: python3 -m scripts.session_proof recheck
       - name: Install archive verification tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq age skopeo gpgv debian-archive-keyring
       - name: Publish verified sources and verify both sealed images before login
+        if: needs.review.outputs.version != '1.4.320-2'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IDENTITY: ${{ secrets.IMAGE_REVIEW_IDENTITY }}
+        run: bash scripts/publish_release.sh
+      - name: Publish only the independently inspected migration
+        if: needs.review.outputs.version == '1.4.320-2' && steps.recheck.outputs.verified == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDENTITY: ${{ secrets.MIGRATION_14320_2_IDENTITY }}
+        run: bash scripts/publish_release.sh
+      - name: Require verified sources and both inspected archives before login
         run: |
           set -euo pipefail
-          bash scripts/publish_release.sh
-          env -u IDENTITY git fetch origin --tags
+          git fetch origin --tags
           bash scripts/verify_distribution.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:

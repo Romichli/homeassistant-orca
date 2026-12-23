@@ -13,9 +13,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  migration:
+    if: github.ref == 'refs/heads/release-candidate/1.4.320-2'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      recipient: ${{ steps.bind.outputs.recipient }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind the one-time recipient to the exact migration commit
+        id: bind
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -m scripts.session_proof recipient
+
   verify:
-    if: startsWith(github.ref, 'refs/heads/release-candidate/')
+    needs: migration
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/heads/release-candidate/') &&
+      ((github.ref == 'refs/heads/release-candidate/1.4.320-2' &&
+        needs.migration.result == 'success' && needs.migration.outputs.recipient != '') ||
+       (github.ref != 'refs/heads/release-candidate/1.4.320-2' && needs.migration.result == 'skipped'))
     uses: ./.github/workflows/build.yaml
     with:
       ref: ${{ github.sha }}
       prepare_image: true
+      migration_recipient: ${{ needs.migration.outputs.recipient }}

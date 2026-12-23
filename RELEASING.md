@@ -43,7 +43,7 @@ Historical releases document original builds and link to their original
 sources. Never republish those version tags as new images.
 
 Before preparation, confirm the organization permits package creation,
-the production environment is protected and both review inputs are configured.
+the production environment is protected and the applicable review procedure below is ready.
 A new GHCR package may initially be private. If anonymous pulls fail after
 the approved upload, inspect the package, its repository association and
 Actions access. Have the package administrator make the reviewed package
@@ -108,7 +108,75 @@ production images, release tags and GitHub Releases.
 
 ## Image distribution review
 
-### One-time GitHub setup
+### One-time GitHub custody for 1.4.320-2
+
+This exception is limited to the first Romichli registry migration. The
+owner accepted temporary GitHub custody without a recoverable offline
+identity for this revision. Do not configure or change the usual
+`IMAGE_REVIEW_*` settings for this process. Auto-update and other releases
+have no route to the dedicated `production` secret
+`MIGRATION_14320_2_IDENTITY`. No job in this exception can approve a release.
+
+#### Operator checklist
+
+1. After review and integration, verify the upstream tag, current main,
+   package creation policy, unused candidate branch and version tag, and
+   the required owner review on production with only main and no bypass.
+   Verify the temporary name is absent from every scope. Keep one operator
+   in charge. Prepare one local child of main changing only the manifest
+   and changelog. Compare the SHA-256 of
+   `git diff --binary --full-index origin/main HEAD` with `DIFF` in
+   `scripts/migration_session.py`. Do not push yet.
+2. Check the [environment public key](https://docs.github.com/en/rest/actions/secrets#get-an-environment-public-key)
+   against `PIN` (SHA-256 of the decoded key). If rotated, stop for review.
+   Dispatch **Inspect sealed migration** on that main as the owner with
+   this public encryption key and exact local candidate commit. The online
+   hosted runner generates an age identity in a network namespace without
+   external interfaces. It holds it in memory storage until inspection ends.
+   Only the public recipient is shared at this stage.
+3. Wait for the recipient artifact. Push the exact candidate once to
+   `release-candidate/1.4.320-2` within the inspector's 50-minute window.
+   The preparation checks the live session, actor, parent and pinned diff
+   before accepting the recipient. The independent job checks the immutable
+   artifact IDs, ZIP and archive digests, subjects, sealed build materials,
+   signed Debian sources, historical package rows and shipped files. Its
+   baseline comes from the original 1.4.320-1 platforms. No dependency change
+   is expected. Review any discrepancy privately before changing a pin.
+4. Only after successful inspection, check the exact main, candidate and
+   preparation against the inspection summary. Use an isolated trusted
+   administrator client to check each artifact's source run, ID, expiration
+   and ZIP digest. Check the inspection SHA-256 in the approval summary
+   against the sorted JSON report and the report's `envelope_sha256` against
+   the decoded handoff. The one-day handoff is public ciphertext sealed
+   for GitHub's pinned key. Check both JSON records for the same session,
+   main, candidate and pin. Never log the body or paste it into a form.
+5. Check the environment protections, encryption key and name absence again.
+   With separate authorization, forward only the sealed `encrypted_value`
+   plus GitHub's current `key_id` over stdin to the
+   [environment secret API](https://docs.github.com/en/rest/actions/secrets#create-or-update-an-environment-secret)
+   for the dedicated name. GitHub allows updates as well as creation.
+   Stop on any conflict or uncertain result. Verify creation by name.
+6. Review the report and distribution checklist below before the owner
+   decides on the linked production deployment. GitHub hosts both runners.
+   The inspection is independent of the builder but shares its provider.
+   It cannot establish distribution rights or rule out every private value.
+   The protected publisher rechecks the same report and archives after
+   approval. Keep the report and preparation artifacts intact for seven days.
+
+#### Recovery and retirement
+
+If inspection fails or expires before publication, do not approve or
+reuse an old preparation. A lost identity requires a new reviewed session,
+a fresh commit and an explicit decision about any occupied branch. Never
+overwrite an existing secret or move a tag. After partial publication,
+preserve evidence and follow the exact retry policy below. Changed or lost
+published inputs may require another revision using normal offline custody.
+After resolution and explicit authorization, compare creation metadata,
+remove only this session's dedicated secret and any remaining handoff,
+verify absence by name and retire this exception through a reviewed change.
+Do not remove the production environment or ordinary release settings.
+
+### One-time GitHub setup for ordinary releases
 
 Create an environment named `production` in Settings → Environments. Require
 the repository owner as reviewer, disable administrator bypass and allow
@@ -168,7 +236,7 @@ that all software inside binary layers is safe.
    **Treat workflow artifacts and summaries as public.** Without a recipient
    the workflow saves only review metadata. The raw images and source tar
    expire with the disposable runners. An unsealed rehearsal cannot be promoted.
-4. Before preparing the first candidate, generate a dedicated [age](https://github.com/FiloSottile/age)
+4. For ordinary releases, before the first candidate, generate a dedicated [age](https://github.com/FiloSottile/age)
    key pair offline. Keep the identity private. Set the repository Actions
    variable `IMAGE_REVIEW_RECIPIENT` to the public `age1…` recipient before
    preparation. The workflow retains encrypted archives for seven days.
