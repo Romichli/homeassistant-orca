@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.320-2
+
+- Switch the prebuilt amd64 and arm64 images to the Romichli registry namespace. Orca stays at 1.4.320.
+- Keep SPDX and SLSA evidence and check release metadata before publication. See the [migration guide](https://github.com/Romichli/homeassistant-orca/blob/main/MIGRATION.md) before changing Home Assistant repositories.
+
 ## 1.4.320-1
 
 - Update to [Orca 1.4.320](https://github.com/stablyai/orca/releases/tag/v1.4.320).
