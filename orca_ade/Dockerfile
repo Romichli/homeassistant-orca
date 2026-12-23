@@ -1,7 +1,7 @@
 ARG BUILD_FROM=node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 FROM ${BUILD_FROM}
 # ARG must be re-declared AFTER FROM, otherwise it is empty inside the stage.
-ARG ORCA_VERSION=1.4.319
+ARG ORCA_VERSION=1.4.320
 
 # Orca's server-only bundle (orcad + embedded Node + orca-ide CLI) only needs
 # glibc >= 2.28. Include the X11 and GTK dependencies for optional browsing.
@@ -66,8 +66,8 @@ COPY run.sh /run.sh
 # Upstream smoke builds supply both sets of proposed pins in that file.
 COPY orca-checksums.json /tmp/server-pins.json
 RUN jq -e --arg version "$ORCA_DEFAULT_VERSION" \
-    --arg browser_amd64 0b55cd3bb0f9f0844647f453c71f4dbbb05c80fb808c5e8b47986685e4ea5a51 \
-    --arg browser_arm64 bca4cdb20bac17417a221b3c412377c527aea392cdc04582c95cf50b6b40c043 \
+    --arg browser_amd64 3cc2b277b0edf9042e2686802f2de962ff7cd634b6e1036f01f1242d3aa92866 \
+    --arg browser_arm64 e0417b566c7b631c6249d30c9c4950103412bab42db0ca5b9086f025eeff53d9 \
     'select(.version == $version) | .browser //= {amd64: $browser_amd64, arm64: $browser_arm64}' \
     /tmp/server-pins.json > /orca-checksums.json
 COPY install-orca.sh /install-orca.sh

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.320-1
+
+- Update to [Orca 1.4.320](https://github.com/stablyai/orca/releases/tag/v1.4.320).
+
 ## 1.4.319-1
 
 - Update to [Orca 1.4.319](https://github.com/stablyai/orca/releases/tag/v1.4.319).

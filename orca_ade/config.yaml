@@ -1,5 +1,5 @@
 name: Orca ADE (headless)
-version: "1.4.319-1"
+version: "1.4.320-1"
 slug: orca_ade
 image: "ghcr.io/rboeters/homeassistant-orca"
 description: >-
