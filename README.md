@@ -9,12 +9,8 @@
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Run [Orca](https://orca.dev/) on Home Assistant OS. Pair your phone or desktop
-to work on projects, review automations and run coding agents while your
-computer is off. The optional [Orca browser](orca_ade/DOCS.md#experimental-orca-browser)
-streams web pages to the paired mobile app while the desktop is off. Agents can
-control tabs through the local Orca CLI. Run [the browser check](orca_ade/DOCS.md#browser-automation)
-from a registered workspace to test the connection. The server has no web
-interface for connecting to Orca.
+to work on projects, review automations and run coding agents even when your
+computer is off. Connect through the Orca app. The server has no web interface.
 
 [Install](#install) · [First start](#first-start) · [User guide](orca_ade/DOCS.md) ·
 [Troubleshooting](orca_ade/DOCS.md#troubleshooting) · [Changelog](orca_ade/CHANGELOG.md)
@@ -32,26 +28,17 @@ port **6768** to the internet. Keep links, QR codes and logs private.
 
 ## Install
 
-You need Home Assistant OS on **amd64** or **aarch64** with **Supervisor
-2026.07.1 or later**, outbound internet, free disk space and an
-[Orca client](https://orca.dev/). Supervisor downloads the prebuilt image
-for the app version and your host architecture. Version 1.4.320-1 uses the
-[original public image](https://github.com/rboeters/homeassistant-orca/pkgs/container/homeassistant-orca).
-Later releases use the Romichli package after publication approval. The first start still downloads
-the Orca server and selected agents. Allow several minutes for these downloads.
-Choose one method. Only one installation can use port 6768. Update an
-existing installation from its own app page to keep its data.
+You need Home Assistant OS on **amd64** or **aarch64**, Supervisor **2026.07.1
+or later**, an internet connection and an [Orca client](https://orca.dev/).
 
-### Moving an existing installation
-
-If you installed Orca from the original repository, read the
-[migration and rollback guide](MIGRATION.md) first. The new URL creates
-a separate app. Keep the original installation for its private data.
+**Already installed?** Update Orca from its app page in Home Assistant to keep
+your projects, settings and pairings. Only one installation can use port 6768.
 
 ### Repository installation
 
-Use the buttons below in order. The repository is public. You do not need
-a GitHub account or access token to install the app.
+For a new installation, use the two buttons below in order. You do not need
+a GitHub account. Home Assistant downloads the image for your host.
+On first start, allow several minutes for Orca and the selected agents to download.
 
 1. Add the repository and confirm the URL in Home Assistant.
 
@@ -70,9 +57,7 @@ Then find **Orca ADE (headless)** under **Orca ADE for Home Assistant**.
 https://github.com/Romichli/homeassistant-orca
 ```
 
-Home Assistant derives the app ID from the repository URL. A different URL
-can give the app a different ID. Open existing installations and manually
-copied apps from the app catalog.
+Use the URL exactly as shown. Home Assistant uses it to identify the app.
 
 ### Local installation
 
@@ -112,6 +97,8 @@ keep their access. Keep earlier logs, links and QR codes private.
 - [Choose an agent and sign in](orca_ade/DOCS.md#agents-and-sign-in).
   Claude Code is optional. Bring your own accounts.
 - [Pair another device or replace a phone](orca_ade/DOCS.md#pairing).
+- [Stream browser tabs to your phone](orca_ade/DOCS.md#experimental-orca-browser)
+  or [test browser automation](orca_ade/DOCS.md#browser-automation) in a registered workspace.
 - [Configure Home Assistant tools and agent instructions](orca_ade/DOCS.md#home-assistant-access).
 - [Back up and restore your projects](orca_ade/DOCS.md#backup-and-recovery).
   Include **Share** for projects in `/share/projects`.

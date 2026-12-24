@@ -23,10 +23,8 @@ files. AppArmor is disabled. Keep Protection mode on. Never expose TCP port **67
 ### Disk space and time
 
 Supervisor downloads the versioned app image from GitHub Container Registry
-(`ghcr.io`). Update an existing installation on its own app page. If you already
-run the same version, you can wait for the next update. Keep the existing app
-and repository URL to preserve your data. Before switching to Romichli,
-follow the [migration and rollback guide](https://github.com/Romichli/homeassistant-orca/blob/main/MIGRATION.md).
+(`ghcr.io`). To keep your data and pairings, update the existing installation
+from its app page.
 
 Allow several minutes for the image, server and agent downloads. Keep several
 GiB free for the image, npm cache and temporary copies during upgrades.

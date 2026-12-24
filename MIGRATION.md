@@ -1,19 +1,17 @@
-# Moving Orca ADE to Romichli
+# Changing the installation method
 
-**Keep the original app installed if you need its private sessions or workspaces.**
-Changing repository URL creates a second installation. The existing app
-continues to check its original catalog. Adding this repository does not
-redirect updates or move private state.
+Use **Update** on the app page for routine upgrades. Follow this guide only
+when switching between installations, such as a local build and a catalog app.
 
-| Repository URL | Supervisor app ID |
-| --- | --- |
-| `https://github.com/rboeters/homeassistant-orca` | `089f66e7_orca_ade` |
-| `https://github.com/Romichli/homeassistant-orca` | `7df2a34e_orca_ade` |
+**Keep the existing installation until you have verified your data.** Home
+Assistant gives each installation its own storage. Installing a second copy
+does not transfer sessions, projects or pairings.
 
-Supervisor [hashes the lowercase URL](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/utils.py)
-and [prefixes the app slug](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/data.py).
-Use the exact URL above without a trailing slash or `.git`. A local copy has
-a different ID too.
+The [catalog installation](README.md#install) uses the app ID
+`7df2a34e_orca_ade`. Supervisor derives the ID from the
+[repository URL](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/utils.py)
+and the [app slug](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/data.py).
+A local build has a different ID.
 
 ## Before switching
 

@@ -33,14 +33,10 @@ free of tags and architecture placeholders. Never merge a new app version
 into `main` before its versioned image is available for both platforms.
 The GitHub release tag identifies the tested source commit.
 
-## First Romichli release
+## Container registry
 
-The imported catalog keeps the verified original image for 1.4.320-1.
-Every subsequent candidate must set the untagged image to
-`ghcr.io/romichli/homeassistant-orca`. The upstream updater does this
-automatically. Use a separate revision for unrelated pending features.
-Historical releases document original builds and link to their original
-sources. Never republish those version tags as new images.
+Set `image` to `ghcr.io/romichli/homeassistant-orca`. Use a separate revision
+for unrelated features. Preserve published tags and source archives.
 
 Before preparation, confirm the organization permits package creation,
 the production environment is protected and both review inputs are configured.

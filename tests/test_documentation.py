@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 import re
 import unittest
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
@@ -69,13 +69,19 @@ class Documentation(unittest.TestCase):
                         headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
                         self.assertIn(anchor, [h.lower().replace(" ", "-") for h in headings])
 
+    def test_guides_link_only_to_the_current_catalog(self):
+        pattern = r"(?:github[.]com|raw[.]githubusercontent[.]com|ghcr[.]io)/([\w.-]+)/homeassistant-orca\b"
+        for page in [*ROOT.glob("*.md"), *APP.glob("*.md"), APP / "licenses/README.md"]:
+            for owner in re.findall(pattern, unquote(page.read_text()), re.I):
+                with self.subTest(page=page.name):
+                    self.assertEqual(owner.lower(), "romichli")
+
     def test_home_assistant_install_buttons(self):
         repository = yaml.safe_load((ROOT / "repository.yaml").read_text())
         url = repository["url"]
         self.assertEqual(url, "https://github.com/Romichli/homeassistant-orca")
         self.assertEqual(CONFIG["url"], url)
-        owner = "rboeters" if CONFIG["version"] == "1.4.320-1" else "romichli"
-        self.assertEqual(CONFIG["image"], f"ghcr.io/{owner}/homeassistant-orca")
+        self.assertEqual(CONFIG["image"], "ghcr.io/romichli/homeassistant-orca")
         # Supervisor derives the repository ID from the exact lowercased URL.
         prefix = hashlib.sha1(url.lower().encode(), usedforsecurity=False).hexdigest()[:8]
         expected = [

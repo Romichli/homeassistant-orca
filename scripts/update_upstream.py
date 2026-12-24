@@ -12,6 +12,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 DOCKERFILE = REPO / "orca_ade" / "Dockerfile"
 CONFIG = REPO / "orca_ade" / "config.yaml"
 CHECKSUMS = REPO / "orca_ade" / "orca-checksums.json"
+IMAGE = "ghcr.io/romichli/homeassistant-orca"
 ARCHES = ("x64", "arm64")
 VERSIONS = REPO / "VERSIONS.md"
 CHANGELOG = REPO / "orca_ade" / "CHANGELOG.md"
@@ -81,12 +82,6 @@ def verify_checksums(version: str) -> None:
     sys.exit("Missing, malformed or inconsistent orca-checksums.json")
 
 
-def image_for(app: str) -> str:
-    # Preserve the last verified catalog entry until the first approved publication.
-    owner = "rboeters" if app == "1.4.320-1" else "romichli"
-    return f"ghcr.io/{owner}/homeassistant-orca"
-
-
 def pins() -> tuple[str, str]:
     docker = DOCKERFILE.read_text()
     current = single(r"^ARG ORCA_VERSION=(.*)$", docker)
@@ -96,7 +91,7 @@ def pins() -> tuple[str, str]:
         sys.exit("Invalid or misplaced ORCA_VERSION pin")
     manifest = CONFIG.read_text()
     app = single(r'^version: "([^"]+)"$', manifest)
-    if single(r"^image:(.*)$", manifest) != f' "{image_for(app)}"':
+    if single(r"^image:(.*)$", manifest) != f' "{IMAGE}"':
         sys.exit("Expected the public multi-platform image without a tag")
     row = single(r"^\| Orca server \| `stablyai/orca` \| `([^`]+)` \|$", VERSIONS.read_text())
     if row != current or not re.fullmatch(re.escape(current) + r"-[1-9][0-9]*", app):
@@ -119,7 +114,7 @@ def apply(current: str, app: str, latest: str, checksums: dict) -> None:
     CHECKSUMS.write_text(json.dumps(server, indent=2) + "\n")
     VERSIONS.write_text(versions)
     manifest = CONFIG.read_text().replace(f'version: "{app}"', f'version: "{new}"', 1)
-    CONFIG.write_text(manifest.replace(f'image: "{image_for(app)}"', f'image: "{image_for(new)}"', 1))
+    CONFIG.write_text(manifest)
     docker = DOCKERFILE.read_text().replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1)
     for arch, digest in checksums["browser"].items():
         docker = re.sub(rf"(--arg browser_{arch} )[0-9a-f]{{64}}", r"\g<1>" + digest, docker)

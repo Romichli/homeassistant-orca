@@ -6,8 +6,8 @@
 
 ## 1.4.320-2
 
-- Switch the prebuilt amd64 and arm64 images to the Romichli registry namespace. Orca stays at 1.4.320.
-- Keep SPDX and SLSA evidence and check release metadata before publication. See the [migration guide](https://github.com/Romichli/homeassistant-orca/blob/main/MIGRATION.md) before changing Home Assistant repositories.
+- Publish amd64 and arm64 images through GitHub Container Registry.
+- Check release metadata for private information while preserving SPDX and SLSA records.
 
 ## 1.4.320-1
 

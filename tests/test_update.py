@@ -56,18 +56,16 @@ class Update(unittest.TestCase):
 
     def test_reject_missing_duplicate_or_tagged_image(self):
         manifest = updater.CONFIG.read_text()
-        image = f'image: "{updater.image_for(self.app)}"'
+        image = f'image: "{updater.IMAGE}"'
         for invalid in ("", image + "\n" + image, image[:-1] + ':latest"', 'image: "other"'):
             updater.CONFIG.write_text(manifest.replace(image, invalid))
             with self.subTest(invalid=invalid), self.assertRaises(SystemExit):
                 updater.pins()
 
-    def test_image_transition_is_limited_to_the_imported_version(self):
-        self.assertEqual(updater.image_for("1.4.320-1"), "ghcr.io/rboeters/homeassistant-orca")
-        self.assertEqual(updater.image_for("1.4.320-2"), "ghcr.io/romichli/homeassistant-orca")
+    def test_update_preserves_catalog_image_and_rejects_another_namespace(self):
         self.run_update("v999.0.0", "--apply")
         self.assertIn('image: "ghcr.io/romichli/homeassistant-orca"', updater.CONFIG.read_text())
-        updater.CONFIG.write_text(updater.CONFIG.read_text().replace("ghcr.io/romichli/", "ghcr.io/rboeters/"))
+        updater.CONFIG.write_text(updater.CONFIG.read_text().replace("ghcr.io/romichli/", "ghcr.io/other/"))
         with self.assertRaises(SystemExit):
             updater.pins()
 
