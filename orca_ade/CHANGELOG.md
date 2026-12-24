@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.321-3
+
+- Fix missing Whisper and Parakeet models in the mobile app when **Local speech models** is enabled. Turning the option off hides local models and keeps existing downloads.
+
 ## 1.4.321-2
 
 - Enable **Local speech models** to transcribe phone dictation on the Home Assistant host with Whisper, Parakeet or SenseVoice. The option is off by default. Choose models to download in the mobile app. Backups exclude the recognizer and downloaded models.

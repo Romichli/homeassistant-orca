@@ -84,6 +84,31 @@ for _ in $(seq 1 120); do
     else
       test ! -e /data/orca-speech
     fi
+    # Check what the mobile client can discover through the running server.
+    env -i HOME="$HOME" /usr/bin/python3 -I - "$speech" <<'PY'
+from pathlib import Path
+import sys
+
+sys.path.insert(0, "/opt/orca-ha/scripts")
+from sync_agents import request_local
+
+try:
+    result = request_local(Path.home() / ".config/orca", "speech.models.list", {})
+    models = result["models"]
+    if not isinstance(models, list):
+        raise ValueError
+    local = [model["label"] for model in models if model["provider"] == "local"]
+except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+    raise SystemExit("Could not read the speech model list.") from None
+
+if sys.argv[1] == "true":
+    for family in ("Whisper", "Parakeet"):
+        if not any(family in label for label in local):
+            raise SystemExit(f"Missing local {family} models.")
+elif local:
+    raise SystemExit("Local speech models visible while disabled.")
+print("Speech model discovery verified")
+PY
     if [ "$browser" = true ]; then
       grep -q 'Orca browser streaming ready' "$LOG" || { sleep 2; continue; }
     else

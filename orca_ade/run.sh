@@ -73,12 +73,19 @@ env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-C.UTF-8}" NPM_CONFIG_PREFIX="$NPM
 ensure_shell_path
 
 # --- Optional local speech recognizer (Whisper, Parakeet, ...) --------------
-# Only expose a verified installation, even after a failed upgrade.
+# Orca 1.4.321 overrides the environment hint and checks the server's
+# node_modules. Clear only our link before verification and any rollback.
 unset ORCA_SPEECH_RECOGNIZER_DIR
+speech_dir=/data/orca-speech
+for link in "$ORCA_SERVER/node_modules" "${ORCA_SERVER}.previous/node_modules"; do
+  if [ -L "$link" ]; then
+    find "$link" -maxdepth 0 -type l -lname "$speech_dir/node_modules" -delete
+  fi
+done
 if [ "$ENABLE_LOCAL_SPEECH" = true ]; then
-  speech_dir=/data/orca-speech
   if env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-C.UTF-8}" \
-      "$HA_BASE/scripts/install-speech.sh" "$speech_dir"; then
+      "$HA_BASE/scripts/install-speech.sh" "$speech_dir" &&
+      ln -sT "$speech_dir/node_modules" "$ORCA_SERVER/node_modules"; then
     export ORCA_SPEECH_RECOGNIZER_DIR="$speech_dir/node_modules"
   else
     warn "Local speech unavailable. Continuing without it and retrying next start."

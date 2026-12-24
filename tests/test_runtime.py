@@ -581,6 +581,7 @@ EOF""")
         self.executable(installer, """
 [[ -z "${SUPERVISOR_TOKEN+x}" && -z "${NPM_CONFIG_PREFIX+x}" ]]
 touch "$HOME/speech-installed"
+mkdir -p "$1/node_modules"
 """)
         self.executable(self.root / "data/orca-server/bin/orca-ide", """
 printf '%s\\n' "${ORCA_SPEECH_RECOGNIZER_DIR-unset}" > "$HOME/speech-dir"
@@ -588,25 +589,59 @@ printf '%s\\n' "${ORCA_SPEECH_RECOGNIZER_DIR-unset}" > "$HOME/speech-dir"
         home = self.root / "data/orca"
         installed = home / "speech-installed"
         exposed = home / "speech-dir"
+        link = self.root / "data/orca-server/node_modules"
+        modules = self.root / "data/orca-speech/node_modules"
         self.env["ORCA_SPEECH_RECOGNIZER_DIR"] = "/inherited"
         self.options["env_vars"].append(dict(name="ORCA_SPEECH_RECOGNIZER_DIR", value="/override"))
         self.start()
         self.assertFalse(installed.exists())
+        self.assertFalse(link.is_symlink())
         self.assertEqual(exposed.read_text().strip(), "unset")
 
         self.options["enable_local_speech"] = True
         self.start()
         self.assertTrue(installed.exists())
-        self.assertEqual(exposed.read_text().strip(), str(self.root / "data/orca-speech/node_modules"))
+        self.assertEqual(exposed.read_text().strip(), str(modules))
+        self.assertEqual(link.readlink(), modules)
+        self.start()
+        self.assertEqual(link.readlink(), modules)
 
+        model = home / ".config/orca/speech-models/model.bin"
+        model.parent.mkdir(parents=True, exist_ok=True)
+        model.write_bytes(b"download")
+        self.options["enable_local_speech"] = False
+        self.start()
+        self.assertFalse(link.is_symlink())
+        self.assertTrue(modules.is_dir())
+        self.assertEqual(model.read_bytes(), b"download")
+        self.assertEqual(exposed.read_text().strip(), "unset")
+
+        self.options["enable_local_speech"] = True
+        self.start()
         self.executable(installer, "exit 1")
         self.assertTrue(any("Local speech unavailable" in line for line in self.start()))
+        self.assertFalse(link.is_symlink())
+        self.assertTrue(modules.is_dir())
+        self.assertEqual(model.read_bytes(), b"download")
         self.assertEqual(exposed.read_text().strip(), "unset")
+
+    def test_speech_preserves_unmanaged_paths(self):
+        link = self.root / "data/orca-server/node_modules"
+        self.executable(self.root / "opt/orca-ha/scripts/install-speech.sh", 'mkdir -p "$1/node_modules"')
+        self.options["enable_local_speech"] = True
+        link.symlink_to(self.root / "unrelated")
+        self.assertTrue(any("Local speech unavailable" in line for line in self.start()))
+        self.assertEqual(link.readlink(), self.root / "unrelated")
+        link.unlink()
+        link.mkdir()
+        self.assertTrue(any("Local speech unavailable" in line for line in self.start()))
+        self.assertEqual(list(link.iterdir()), [])
 
     def test_entrypoint_restores_server_with_same_flags_and_home(self):
         server = self.root / "data/orca-server"
         previous = self.root / "data/orca-server.previous"
         server.rename(previous)
+        (previous / "node_modules").symlink_to(self.root / "data/orca-speech/node_modules")
         self.executable(server / "bin/orca-ide", """
 printf '%s\\n' "$@" > "$HOME/attempted-flags"
 echo "private startup output" >&2
@@ -621,6 +656,7 @@ exit 1
         self.assertNotIn("private startup output", lines)
         self.assertTrue(any("restoring the previous server" in line for line in lines))
         self.assertFalse(previous.exists())
+        self.assertFalse((server / "node_modules").is_symlink())
 
     def test_backup_restore_rebuilds_binaries_and_keeps_user_choices(self):
         self.options["install_agents"] = ["pi"]
