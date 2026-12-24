@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.321-1
+
+- Update to [Orca 1.4.321](https://github.com/stablyai/orca/releases/tag/v1.4.321).
+
 ## 1.4.320-2
 
 - Switch the prebuilt amd64 and arm64 images to the Romichli registry namespace. Orca stays at 1.4.320.
