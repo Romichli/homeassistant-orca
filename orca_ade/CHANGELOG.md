@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.321-2
+
+- Enable **Local speech models** to transcribe phone dictation on the Home Assistant host with Whisper, Parakeet or SenseVoice. The option is off by default. Choose models to download in the mobile app. Backups exclude the recognizer and downloaded models.
+
 ## 1.4.321-1
 
 - Update to [Orca 1.4.321](https://github.com/stablyai/orca/releases/tag/v1.4.321).

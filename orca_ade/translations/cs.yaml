@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Prohlížeč Orca (experimentální)
     description: Stáhne prohlížeč a přenáší obraz do telefonu. Restart smaže data prohlížeče.
+  enable_local_speech:
+    name: Místní hlasové modely
+    description: Nainstaluje rozpoznávání řeči v zařízení (přibližně 70 MB), aby se v aplikaci zobrazily Whisper, Parakeet a další místní modely diktování. Soubory modelů se stáhnou později z aplikace.
   mobile_pairing:
     name: Párování s telefonem
     description: Pokud se při spuštění zobrazuje odkaz, zapněte pro QR kód pro telefon nebo vypněte pro odkaz pro počítač.

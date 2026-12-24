@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca tarayıcısı (deneysel)
     description: Tarayıcıyı indirir ve görüntüyü telefonunuza aktarır. Yeniden başlatıldığında tarayıcı verileri silinir.
+  enable_local_speech:
+    name: Yerel konuşma modelleri
+    description: Cihaza konuşma tanıma yazılımını (yaklaşık 70 MB) yükler. Böylece Whisper, Parakeet ve diğer yerel dikte modelleri uygulamada görünür. Model dosyaları daha sonra uygulamadan indirilir.
   mobile_pairing:
     name: Telefonla eşleştirme
     description: Başlangıçta bağlantı gösteriliyorsa telefon için QR kodu almak üzere açın veya bilgisayar bağlantısı için kapatın.

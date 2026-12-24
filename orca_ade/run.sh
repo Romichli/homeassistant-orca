@@ -18,6 +18,7 @@ jq -e 'type == "object" and
   ((has("show_pairing_on_start") | not) or (.show_pairing_on_start | type == "boolean")) and
   ((has("mobile_pairing") | not) or (.mobile_pairing | type == "boolean")) and
   ((has("enable_browser") | not) or (.enable_browser | type == "boolean")) and
+  ((has("enable_local_speech") | not) or (.enable_local_speech | type == "boolean")) and
   ((.extra_args // []) | type == "array" and all(.[];
     type == "string" and . != "--" and
     (test("[\u0000\r\n]|^--(no-pairing|mobile-pairing|refuse-public)=") | not))) and
@@ -35,6 +36,7 @@ SHOW_PAIRING_ON_START="$(opt_bool show_pairing_on_start true)"
 MOBILE_PAIRING="$(opt_bool mobile_pairing true)"
 GIT_SNAPSHOT="$(opt_bool git_snapshot)"
 ENABLE_BROWSER="$(opt_bool enable_browser)"
+ENABLE_LOCAL_SPEECH="$(opt_bool enable_local_speech)"
 TERMINAL_MEMORY_MAX="$(opt_raw terminal_memory_max)"
 mapfile -t AGENTS < <(jq -r '(.install_agents // [])[]' "$OPTIONS_FILE")
 
@@ -70,11 +72,24 @@ env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-C.UTF-8}" NPM_CONFIG_PREFIX="$NPM
   "$HA_BASE/scripts/install-agents.sh" "${AGENTS[@]}"
 ensure_shell_path
 
+# --- Optional local speech recognizer (Whisper, Parakeet, ...) --------------
+# Only expose a verified installation, even after a failed upgrade.
+unset ORCA_SPEECH_RECOGNIZER_DIR
+if [ "$ENABLE_LOCAL_SPEECH" = true ]; then
+  speech_dir=/data/orca-speech
+  if env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-C.UTF-8}" \
+      "$HA_BASE/scripts/install-speech.sh" "$speech_dir"; then
+    export ORCA_SPEECH_RECOGNIZER_DIR="$speech_dir/node_modules"
+  else
+    warn "Local speech unavailable. Continuing without it and retrying next start."
+  fi
+fi
+
 # --- Environment variables -------------------------------------------------
 # 1) env files (KEY=VALUE only, no shell evaluation)  2) env_vars option.
 set_agent_var() {
   case "$1" in
-    HOME|PATH|AGENTS|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|ORCA_VERSION|ORCA_DEFAULT_VERSION|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|ENABLE_BROWSER|ORCA_BROWSER_EXECUTABLE|ORCA_SERVE_APPIMAGE|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
+    HOME|PATH|AGENTS|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|ORCA_VERSION|ORCA_DEFAULT_VERSION|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|ENABLE_BROWSER|ENABLE_LOCAL_SPEECH|ORCA_BROWSER_EXECUTABLE|ORCA_SERVE_APPIMAGE|ORCA_SPEECH_RECOGNIZER_DIR|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
       warn "ignoring reserved environment variable $1"
       return ;;
   esac

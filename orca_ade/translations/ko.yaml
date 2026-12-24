@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca 브라우저 (실험적)
     description: 브라우저를 다운로드하고 화면을 휴대전화로 전송합니다. 다시 시작하면 브라우저 데이터가 지워집니다.
+  enable_local_speech:
+    name: 로컬 음성 모델
+    description: 기기 내 음성 인식(약 70MB)을 설치하여 Whisper, Parakeet 등 로컬 받아쓰기 모델이 앱에 표시되도록 합니다. 모델 파일은 나중에 앱에서 다운로드됩니다.
   mobile_pairing:
     name: 휴대폰 페어링
     description: 시작할 때 링크를 표시하는 경우 켜면 휴대폰용 QR 코드가, 끄면 데스크톱용 링크가 표시됩니다.

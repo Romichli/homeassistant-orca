@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca-webbläsare (experimentell)
     description: Hämtar webbläsaren och strömmar bilden till telefonen. Webbläsardata raderas vid omstart.
+  enable_local_speech:
+    name: Lokala röstmodeller
+    description: Installerar taligenkänning på enheten (cirka 70 MB) så att Whisper, Parakeet och andra lokala dikteringsmodeller visas i appen. Modellfilerna hämtas senare från appen.
   mobile_pairing:
     name: Parkoppla med telefon
     description: Om länken visas vid start, slå på för en QR-kod till telefonen eller stäng av för en länk till datorn.
