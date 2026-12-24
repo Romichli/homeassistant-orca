@@ -111,6 +111,8 @@ keep their access. Keep earlier logs, links and QR codes private.
 
 - [Choose an agent and sign in](orca_ade/DOCS.md#agents-and-sign-in).
   Claude Code is optional. Bring your own accounts.
+- [Enable local speech models](orca_ade/DOCS.md#local-speech-models) to
+  transcribe phone dictation on the Home Assistant host with Whisper or Parakeet.
 - [Pair another device or replace a phone](orca_ade/DOCS.md#pairing).
 - [Configure Home Assistant tools and agent instructions](orca_ade/DOCS.md#home-assistant-access).
 - [Back up and restore your projects](orca_ade/DOCS.md#backup-and-recovery).

@@ -1,5 +1,5 @@
 name: Orca ADE (headless)
-version: "1.4.321-1"
+version: "1.4.321-2"
 slug: orca_ade
 image: "ghcr.io/romichli/homeassistant-orca"
 description: >-
@@ -23,6 +23,8 @@ backup_exclude:
   - /data/*/data/*_orca_ade/orca/.npm/_cacache
   - /data/*/data/*_orca_ade/orca/.npm/_logs
   - /data/*/data/*_orca_ade/orca/.cache
+  - /data/*/data/*_orca_ade/orca-speech
+  - /data/*/data/*_orca_ade/orca/.config/orca/speech-models
 map:
   - type: homeassistant_config
     read_only: false
@@ -47,6 +49,7 @@ options:
   show_pairing_on_start: true
   mobile_pairing: true
   enable_browser: false
+  enable_local_speech: false
   install_agents:
     - opencode
     - pi
@@ -60,6 +63,7 @@ schema:
   show_pairing_on_start: bool
   mobile_pairing: bool
   enable_browser: bool
+  enable_local_speech: bool
   install_agents:
     - list(opencode|pi|claude|codex)?
   git_snapshot: bool

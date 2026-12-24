@@ -14,6 +14,9 @@ configuration:
   enable_browser:
     name: Orca-selain (kokeellinen)
     description: Lataa selaimen ja välittää kuvan puhelimeesi. Uudelleenkäynnistys poistaa selaintiedot.
+  enable_local_speech:
+    name: Paikalliset puhemallit
+    description: Asentaa laitteella toimivan puheentunnistuksen (noin 70 Mt), jotta Whisper, Parakeet ja muut paikalliset sanelumallit näkyvät sovelluksessa. Mallitiedostot ladataan myöhemmin sovelluksesta.
   mobile_pairing:
     name: Pariliitos puhelimeen
     description: Kun linkki näytetään käynnistyessä, ota käyttöön saadaksesi QR-koodin puhelimeen tai poista käytöstä saadaksesi linkin tietokoneelle.

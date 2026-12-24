@@ -20,6 +20,9 @@ configuration:
   enable_browser:
     name: Orca browser (experimental)
     description: Download the browser and stream it to your phone. Restarting clears browser data.
+  enable_local_speech:
+    name: Local speech models
+    description: Install speech recognition on the Home Assistant host (about 70 MB). Choose Whisper, Parakeet or another dictation model to download in the mobile app.
   mobile_pairing:
     name: Mobile pairing
     description: When startup pairing is enabled, turn this on for a phone QR code or off for a desktop link.

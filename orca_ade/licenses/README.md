@@ -126,3 +126,23 @@ The package keeps its Electron and Chromium notices in the extracted
 The desktop download is separate from the container image. Debian supplies
 the display server, browser libraries and fonts under their respective
 package notices in `/usr/share/doc`.
+
+## Local speech recognizer (optional)
+
+When `enable_local_speech` is enabled, the app downloads and installs the
+pinned npm packages below at runtime, the same way it installs the agent CLIs.
+They are not part of the container image.
+
+- `transcribe-cpp` 0.6.0 (MIT) — TypeScript bindings for transcribe.cpp
+  (<https://github.com/handy-computer/transcribe.cpp>).
+- `@transcribe-cpp/linux-x64-cpu-vulkan` 0.6.0 (MIT) and
+  `@transcribe-cpp/linux-arm64-cpu-vulkan` 0.6.0 (MIT) — prebuilt native
+  transcribe.cpp library plus bundled ggml, miniz and Silero VAD notices in the
+  package's `licenses/` directory.
+- `koffi` 3.5.1 (MIT) — FFI runtime used by the bindings.
+- `@koromix/koffi-linux-x64` 3.5.1 (MIT) and
+  `@koromix/koffi-linux-arm64` 3.5.1 (MIT) — prebuilt koffi native binding.
+
+Orca downloads model weights from Hugging Face when you select a model in
+the mobile app. Each model has its own license. Review its terms before use.
+The container image does not include model weights.
