@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.322-1
+
+- Update to [Orca 1.4.322](https://github.com/stablyai/orca/releases/tag/v1.4.322).
+
 ## 1.4.321-3
 
 - Fix missing Whisper and Parakeet models in the mobile app when **Local speech models** is enabled. Turning the option off hides local models and keeps existing downloads.
