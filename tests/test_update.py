@@ -1,6 +1,7 @@
 """Release policy checks against disposable copies of the repository files."""
 from contextlib import ExitStack, redirect_stdout
 from io import BytesIO, StringIO
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -37,6 +38,8 @@ class Update(unittest.TestCase):
         for arch, digest in self.hashes["browser"].items():
             self.release["assets"].append({"name": f"orca-ide_999.0.0_{arch}.deb",
                                            "digest": "sha256:" + digest})
+        self.release["assets"].insert(0, {"name": "orca-server-sha256sums.txt",
+                                       "digest": "sha256:" + hashlib.sha256(self.sums.encode()).hexdigest()})
         self.get = stack.enter_context(patch.object(updater, "get", side_effect=self.metadata))
         self.download = stack.enter_context(patch("urllib.request.urlopen", side_effect=self.checksum_file))
         self.current, self.app = updater.pins()
@@ -102,9 +105,13 @@ class Update(unittest.TestCase):
         for bad in ("", original * 2, original.splitlines()[0], original.replace("arm64", "arm64.bak"),
                     original.replace("a" * 64, "e" * 64), original.replace("a" * 64, "abc")):
             self.sums = bad
+            self.release["assets"][0]["digest"] = "sha256:" + hashlib.sha256(self.sums.encode()).hexdigest()
             with self.subTest(bad=bad), self.assertRaises(SystemExit):
                 self.run_update("v999.0.0", "--apply")
         self.sums = original
+        with self.assertRaisesRegex(SystemExit, "checksum file digest"):
+            self.run_update("v999.0.0", "--apply")
+        self.release["assets"][0]["digest"] = "sha256:" + hashlib.sha256(original.encode()).hexdigest()
         assets = self.release["assets"]
         for bad in (assets[:1], assets * 2, [assets[0], {**assets[1], "digest": None}]):
             self.release["assets"] = bad

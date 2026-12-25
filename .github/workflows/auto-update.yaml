@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: [.github/orca-version]
   schedule:
-    - cron: "17 5 * * *"
+    - cron: "17 5,17 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -15,47 +15,44 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  ORCA_PATCH_BASE: ${{ vars.ORCA_PATCH_BASE }}
+  ORCA_PATCH_INVENTORY: ${{ vars.ORCA_PATCH_INVENTORY }}
+  ORCA_PATCH_RECIPIENT: ${{ vars.ORCA_PATCH_RECIPIENT }}
+  ORCA_PATCH_SKIP: ${{ vars.ORCA_PATCH_SKIP }}
+  IMAGE_REVIEW_RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
+
 jobs:
   check:
     permissions:
       contents: read
-      actions: read
-    if: github.ref == 'refs/heads/main'
+      pull-requests: read
+    if: github.ref == 'refs/heads/main' && github.repository == 'Romichli/homeassistant-orca'
     runs-on: ubuntu-latest
     outputs:
       new_orca: ${{ steps.v.outputs.latest }}
-      update: ${{ steps.pending.outputs.prepare }}
+      update: ${{ steps.v.outputs.update }}
+      evidence: ${{ steps.v.outputs.evidence }}
       checksums: ${{ steps.v.outputs.checksums }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Verify the selected Orca release and its checksums
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Discover a stable patch or verify a manually selected target
         id: v
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 scripts/update_upstream.py >> "$GITHUB_OUTPUT"
-
-      - name: Skip a recent successful preparation for this version and base
-        id: pending
-        if: steps.v.outputs.update == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NEW_ORCA: ${{ steps.v.outputs.latest }}
-          RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
         run: |
           set -euo pipefail
-          test -n "$RECIPIENT" || { echo "Configure IMAGE_REVIEW_RECIPIENT first"; exit 1; }
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            since="$(date -u -d '6 days ago' +%FT%TZ)"
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/auto-update.yaml/runs?head_sha=$GITHUB_SHA&status=success&created=%3E%3D$since&per_page=100" \
-              --jq '.workflow_runs[].id' > "$RUNNER_TEMP/successes"
-            git ls-remote --heads origin "orca-ci/$NEW_ORCA-1/*" |
-              awk -F/ '{split($NF, id, "-"); print id[1]}' > "$RUNNER_TEMP/candidates"
-            if grep -Fxf "$RUNNER_TEMP/successes" "$RUNNER_TEMP/candidates"; then
-              echo "A tested candidate is awaiting manual approval." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
+            python3 -m scripts.orca_patch select >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/update_upstream.py >> "$GITHUB_OUTPUT"
           fi
-          echo "prepare=true" >> "$GITHUB_OUTPUT"
+      - name: Require sealing before building
+        if: steps.v.outputs.update == 'true'
+        run: test -n "$IMAGE_REVIEW_RECIPIENT"
 
   smoke:
     needs: check
@@ -67,6 +64,8 @@ jobs:
         arch: [amd64, arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           # Preserve SLSA and SPDX without copying the GitHub event into provenance.
@@ -91,24 +90,34 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     outputs:
       release_ref: ${{ steps.rc.outputs.sha }}
       branch: ${{ steps.rc.outputs.branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Stage the tested version on a temporary branch
         id: rc
         env:
+          EVIDENCE: ${{ needs.check.outputs.evidence }}
           NEW_ORCA: ${{ needs.check.outputs.new_orca }}
           CHECKSUMS: ${{ needs.check.outputs.checksums }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          trailer=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            [[ "$EVIDENCE" =~ ^[0-9a-f]{64}$ ]]
+            python3 -m scripts.orca_patch select
+            trailer=(-m "Orca-Patch: $EVIDENCE")
+          fi
           python3 scripts/update_upstream.py --apply --expected-checksums "$CHECKSUMS"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add orca_ade/config.yaml orca_ade/Dockerfile orca_ade/orca-checksums.json VERSIONS.md orca_ade/CHANGELOG.md
-          git commit -m "chore: release ${NEW_ORCA}-1 (Orca ${NEW_ORCA})"
+          git add .github/orca-version orca_ade/config.yaml orca_ade/Dockerfile orca_ade/orca-checksums.json VERSIONS.md orca_ade/CHANGELOG.md
+          git commit -m "chore: release ${NEW_ORCA}-1 (Orca ${NEW_ORCA})" "${trailer[@]}"
           BRANCH="orca-ci/${NEW_ORCA}-1/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git push origin "HEAD:refs/heads/$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
@@ -123,12 +132,13 @@ jobs:
     with:
       ref: ${{ needs.bump.outputs.release_ref }}
       prepare_image: true
+      patch: ${{ github.event_name == 'schedule' }}
 
   review:
     needs: [bump, release]
     runs-on: ubuntu-latest
     steps:
-      - name: Record the candidate awaiting manual approval
+      - name: Record the candidate for publication checks
         env:
           BRANCH: ${{ needs.bump.outputs.branch }}
           SHA: ${{ needs.bump.outputs.release_ref }}
@@ -136,7 +146,7 @@ jobs:
           {
             echo "Review the sealed artifacts in run $GITHUB_RUN_ID within seven days."
             echo "Branch $BRANCH at $SHA"
-            echo "Review the production deployment in Approve and publish app images."
+            echo "Check the selected environment in Approve and publish app images."
           } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
@@ -158,11 +168,11 @@ jobs:
           set -euo pipefail
           FAILED="$(jq -r 'to_entries | map(select(.value.result=="failure").key) | join(", ")' <<< "$RESULTS")"
           TITLE="Orca auto-update failed (${NEW:-upstream check})"
-          BODY="Failed jobs: $FAILED. Check the candidate and retry failed jobs. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          BODY="Failed jobs: $FAILED. Check the run for the reason and follow RELEASING.md for manual review. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           ISSUE="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title |
             jq -r --arg title "$TITLE" 'map(select(.title == $title))[0].number // empty')"
           if [ -n "$ISSUE" ]; then
-            gh issue comment "$ISSUE" --body "$BODY"
+            gh api --silent --method PATCH "repos/$GH_REPO/issues/$ISSUE" -f body="$BODY"
           else
             gh issue create --title "$TITLE" --body "$BODY"
           fi

@@ -28,6 +28,12 @@ else
 fi
 export CANDIDATE_SHA="$candidate" CANDIDATE_BRANCH="$branch"
 git diff --quiet "$GITHUB_SHA" "$candidate" -- .github/workflows
+if jq -e '.event == "schedule"' "$RUNNER_TEMP/run.json" >/dev/null; then
+  python3 -m scripts.orca_patch review
+elif [[ "${PUBLISH_ENV:-production}" != production ]]; then
+  echo "Only a verified scheduled patch may use the patch environment."
+  exit 1
+fi
 # Only these data files are needed for version validation and release notes.
 for path in VERSIONS.md orca_ade/{Dockerfile,config.yaml,orca-checksums.json,CHANGELOG.md}; do
   git show "$candidate:$path" > "$path"
@@ -50,6 +56,6 @@ else
     echo
     jq -r '.images | to_entries[] | "- " + .key + " manifest " + .value.image' "$review"
     echo
-    echo "Review the distribution checklist in RELEASING.md before approving production."
+    echo "For production, review the distribution checklist in RELEASING.md before approving."
   } >> "$GITHUB_STEP_SUMMARY"
 fi

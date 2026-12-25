@@ -7,6 +7,10 @@ on:
         description: Full commit SHA to build and test
         type: string
         required: true
+      patch:
+        description: Seal scheduled patches for both environments
+        type: boolean
+        default: false
       prepare_image:
         description: Export the tested image and its distribution evidence
         type: boolean
@@ -207,6 +211,7 @@ jobs:
         if: inputs.prepare_image
         env:
           RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
+          PATCH_RECIPIENT: ${{ inputs.patch && vars.ORCA_PATCH_RECIPIENT || '' }}
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
@@ -244,6 +249,7 @@ jobs:
         env:
           EXPECTED_SHA: ${{ inputs.ref }}
           RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
+          PATCH_RECIPIENT: ${{ inputs.patch && vars.ORCA_PATCH_RECIPIENT || '' }}
         shell: bash
         run: bash scripts/prepare_sources.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

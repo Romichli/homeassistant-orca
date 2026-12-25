@@ -25,14 +25,9 @@ def matches(source, path):
 
 
 class Renovate(unittest.TestCase):
-    def test_only_minor_and_patch_prs_can_automerge_after_checks(self):
+    def test_dependency_changes_require_review(self):
         self.assertFalse(CONFIG["automerge"])
-        rule, = [r for r in CONFIG["packageRules"] if r.get("automerge")]
-        self.assertCountEqual(rule["matchUpdateTypes"], ["minor", "patch"])
-        self.assertEqual(rule["automergeType"], "pr")
-        self.assertIs(rule["platformAutomerge"], False)
-        self.assertIs(rule["ignoreTests"], False)
-        self.assertEqual(rule["rebaseWhen"], "behind-base-branch")
+        self.assertFalse(any(rule.get("automerge") for rule in CONFIG["packageRules"]))
 
     def test_pr_builds_exercise_the_proposed_orca_version(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/build.yaml").read_text())
@@ -47,15 +42,10 @@ class Renovate(unittest.TestCase):
         build = next(i for i, s in enumerate(steps) if "docker buildx build" in s.get("run", ""))
         self.assertLess(steps.index(stage), build)
 
-    def test_orca_proposals_only_change_the_target(self):
+    def test_only_the_scheduled_workflow_discovers_orca(self):
         target = ".github/orca-version"
-        self.assertIn("custom.regex", CONFIG["enabledManagers"])
-        manager, = [m for m in CONFIG["customManagers"] if m.get("depNameTemplate") == "stablyai/orca"]
-        self.assertEqual(manager["datasourceTemplate"], "github-releases")
-        self.assertEqual(list(matches("github-releases", target)),
-                         [{"currentValue": (ROOT / target).read_text().strip()}])
-        for path in ("VERSIONS.md", "orca_ade/Dockerfile", "orca_ade/config.yaml", "orca_ade/orca-checksums.json"):
-            self.assertFalse(list(matches("github-releases", path)))
+        self.assertNotIn("stablyai/orca", json.dumps(CONFIG))
+        self.assertFalse(list(matches("github-releases", target)))
         workflow = yaml.safe_load((ROOT / ".github/workflows/auto-update.yaml").read_text())
         self.assertEqual(workflow.get("on", workflow.get(True))["push"], {"branches": ["main"], "paths": [target]})
 

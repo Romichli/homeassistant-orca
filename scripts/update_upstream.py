@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Verify the Renovate target or apply the tested Orca release."""
+"""Verify the selected target or apply the tested Orca release."""
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -37,13 +38,18 @@ def single(pattern: str, text: str) -> str:
     return matches[0]
 
 
-def upstream_checksums(version: str) -> dict:
-    release = get(f"https://api.github.com/repos/stablyai/orca/releases/tags/v{version}")
+def upstream_checksums(version: str, release=None) -> dict:
+    if release is None:
+        release = get(f"https://api.github.com/repos/stablyai/orca/releases/tags/v{version}")
     if release.get("tag_name") != f"v{version}" or release.get("draft") or release.get("prerelease"):
         sys.exit("Expected the requested stable Orca release")
     url = f"https://github.com/stablyai/orca/releases/download/v{version}/orca-server-sha256sums.txt"
     with urllib.request.urlopen(url, timeout=30) as response:
-        rows = [line.split() for line in response.read().decode("utf-8").splitlines()]
+        raw = response.read(65537)
+    sums = [a["digest"] for a in release["assets"] if a["name"] == "orca-server-sha256sums.txt"]
+    if len(raw) > 65536 or sums != ["sha256:" + hashlib.sha256(raw).hexdigest()]:
+        sys.exit("Invalid or inconsistent checksum file digest")
+    rows = [line.split() for line in raw.decode("utf-8").splitlines()]
     result = {"version": version}
     for arch in ARCHES:
         name = f"orca-server-linux-{arch}.tar.gz"

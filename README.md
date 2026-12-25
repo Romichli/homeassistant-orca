@@ -119,4 +119,6 @@ the Open Home Foundation and the agent vendors.
 
 The badges track validation and the app and Orca versions on `main`.
 Renovate proposes [dependency updates](RELEASING.md#dependency-updates).
-See [release approval](RELEASING.md#automated-upstream-releases) and [pinned versions](VERSIONS.md).
+[Scheduled patch checks](RELEASING.md#automated-upstream-releases) run independently.
+Maintainers can opt into automatic publication of verified patches. You choose
+when to install an update in Home Assistant. See [pinned versions](VERSIONS.md).

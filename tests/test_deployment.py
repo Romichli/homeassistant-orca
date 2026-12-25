@@ -60,7 +60,7 @@ esac
 """)
         gh.chmod(0o755)
         self.meta = dict(id=42, head_repository={"full_name": "fixture/app"}, conclusion="success",
-                         path=".github/workflows/auto-update.yaml", event="schedule", head_branch="main",
+                         path=".github/workflows/auto-update.yaml", event="workflow_dispatch", head_branch="main",
                          head_sha=self.env["GITHUB_SHA"])
         self.review = dict(run="42", commit=self.sha, version="1.2.3-1", sealed=True,
                            images={a: dict(arch=a, commit=self.sha, image="sha256:" + "1"*64)
@@ -86,7 +86,7 @@ esac
                            text=True, capture_output=True, timeout=15)
         self.assertEqual(p.returncode == 0, success, p.stderr)
 
-    def test_schedule_and_approval_use_the_same_files(self):
+    def test_dispatch_and_approval_use_the_same_files(self):
         self.check()
         outputs = dict(line.split("=", 1) for line in (self.root / "GITHUB_OUTPUT").read_text().splitlines())
         self.assertEqual(outputs["candidate"], self.sha)

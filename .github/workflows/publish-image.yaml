@@ -11,6 +11,11 @@ permissions:
   contents: read
 
 env:
+  ORCA_PATCH_BASE: ${{ vars.ORCA_PATCH_BASE }}
+  ORCA_PATCH_INVENTORY: ${{ vars.ORCA_PATCH_INVENTORY }}
+  ORCA_PATCH_RECIPIENT: ${{ vars.ORCA_PATCH_RECIPIENT }}
+  ORCA_PATCH_SKIP: ${{ vars.ORCA_PATCH_SKIP }}
+  IMAGE_REVIEW_RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
   REVIEW_RUN: ${{ github.event.workflow_run.id }}
 
 jobs:
@@ -27,7 +32,9 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
+      automatic: ${{ steps.review.outputs.automatic }}
       approved: ${{ steps.review.outputs.digest }}
       candidate: ${{ steps.review.outputs.candidate }}
       version: ${{ steps.review.outputs.version }}
@@ -49,7 +56,7 @@ jobs:
     needs: review
     if: needs.review.outputs.approved != ''
     environment:
-      name: production
+      name: ${{ needs.review.outputs.automatic == 'true' && 'orca-patches' || 'production' }}
       url: ${{ github.event.workflow_run.html_url }}
     concurrency:
       group: publish-image
@@ -58,8 +65,10 @@ jobs:
     permissions:
       contents: write
       actions: read
+      pull-requests: read
       packages: write
     env:
+      PUBLISH_ENV: ${{ needs.review.outputs.automatic == 'true' && 'orca-patches' || 'production' }}
       APPROVED: ${{ needs.review.outputs.approved }}
       EXPECTED_CANDIDATE: ${{ needs.review.outputs.candidate }}
       EXPECTED_ARTIFACTS: ${{ needs.review.outputs.artifacts }}
