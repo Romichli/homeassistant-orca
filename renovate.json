@@ -8,14 +8,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github\\/orca-version$/"],
-      "matchStrings": ["^(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\\n?$"],
-      "depNameTemplate": "stablyai/orca",
-      "datasourceTemplate": "github-releases",
-      "versioningTemplate": "semver-coerced"
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": [
         "/^orca_ade\\/scripts\\/install-agents\\.sh$/",
         "/^orca_ade\\/licenses\\/README\\.md$/",
@@ -39,22 +31,6 @@
     }
   ],
   "packageRules": [
-    {
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": false,
-      "ignoreTests": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "matchPackageNames": ["stablyai/orca"],
-      "allowedVersions": "/^v[0-9]+\\.[0-9]+\\.[0-9]+$/",
-      "ignoreUnstable": true,
-      "separateMajorMinor": true,
-      "prPriority": 10,
-      "prBodyNotes": ["Merging this target starts candidate preparation. Production approval is still required."]
-    },
     {
       "matchDatasources": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],

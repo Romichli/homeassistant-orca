@@ -21,6 +21,8 @@ def approved_files(metadata, run, sha):
                 or not re.fullmatch(r"sha256:[a-f0-9]{64}", a["digest"])):
             raise ValueError("Expired or unrelated release artifact")
         files[a["name"]] = (int(a["id"]), a["digest"])
+    if len({item[0] for item in files.values()}) != len(expected):
+        raise ValueError("Reused release artifact ID")
     return files
 
 

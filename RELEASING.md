@@ -62,10 +62,8 @@ Enable the [Renovate GitHub App](https://github.com/apps/renovate) for this
 repository. It reads [renovate.json](renovate.json) on the default branch.
 Check its Dependency Dashboard for pending proposals and errors. The hosted
 app controls scan frequency. No additional repository secret is required.
-Renovate merges minor and patch PRs on a subsequent run once all checks
-pass. It rebases outdated branches and waits for fresh results. Renovate
-handles the merge itself, so GitHub's native auto-merge can stay disabled.
-Major upgrades, pinning and digest-only changes require a manual merge.
+Review dependency PRs manually. Renovate does not control the Orca
+selector or merge changes to trusted workflow and build inputs.
 
 - Renovate groups agent and Pi extension minor and patch updates on Mondays
   (UTC). Major versions are separate. Check npm install scripts and license
@@ -82,25 +80,100 @@ For a separate release use the app-only revision procedure above.
 
 ## Automated upstream releases
 
-Renovate tracks stable GitHub releases of `stablyai/orca` in
-[.github/orca-version](.github/orca-version). When a PR changes the target,
-both architecture builds verify the proposed release and apply its pins
-in the disposable checkout before building and testing the image.
-Merging the target into `main` starts [preparation](.github/workflows/auto-update.yaml).
-The catalog and Dockerfile still identify the published version. The daily
-05:17 UTC run retries the selected target and skips a successful preparation
-for the same version and base for six days. A manual run on `main` can
-prepare it again sooner. None of these runs selects a newer tag.
+[Auto-update upstream](.github/workflows/auto-update.yaml) checks the latest
+published GitHub release of `stablyai/orca` at 05:17 and 17:17 UTC. GitHub
+[can delay or drop scheduled events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Monitor the last scheduled check, including inactivity in a public repository.
+No Renovate installation, PR, token from a maintainer or merge bot is needed.
+The app update in Home Assistant remains a user decision.
 
-Preparation verifies the exact release and its checksums, runs smoke tests
-on both native architectures, then checks the pins again and stages revision
-`-1` on `orca-ci/<version>/<run>-<attempt>`. The shared build tests the staged
-commit and collects the sealed images and corresponding sources. The run
-summary lists the candidate branch, commit and review hash.
+**Automatic publication is disabled until an administrator enables it.**
+When the selector matches the catalog, a scheduled run can select a strictly
+higher patch on the same major and minor. Only a published stable `vX.Y.Z`
+from the expected repository and Actions bot qualifies. The release, annotated
+tag, target commit, five uploaded asset IDs and digests, checksum list and both
+server and browser pins are checked again after smoke testing and at review.
+The commit records a fingerprint of that evidence and the policy settings.
+These checks trust GitHub and upstream Actions. They cannot establish that
+an unsigned tag is authentic independently of GitHub, that a mutable release
+never changed between reads or that a tested binary is safe. If independent
+signatures or immutable releases are required, leave automation disabled.
 
-**Publication always needs a separate manual approval.** Preparation has
-no package write access. Only the approved publisher advances the catalog,
-production images, release tags and GitHub Releases.
+The workflow checks open and closed unmerged selector PRs against main,
+existing candidate branches and version tags. It serializes preparation and
+does not replace a pending or rejected candidate. Set `ORCA_PATCH_SKIP` to
+space-separated exact tags such as `v1.4.324 v1.4.325` before removing a
+rejected branch. Cancel in-flight jobs separately. A later patch needs its
+own exclusion if it should also be held. A failed smoke test can be retried
+on a future schedule before a branch exists.
+
+After both smoke tests, one child of current main updates the selector,
+Dockerfile, server pins, catalog, version table and changelog on
+`orca-ci/<version>/<run>-1`. Its exact SHA goes to the read-only reusable
+build via `workflow_call`. Completion triggers `publish-image.yaml` through
+[`workflow_run`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run).
+Neither transition relies on a [push with GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)
+starting another workflow. The publisher runs only main code. It checks the
+repository, workflow ID and path, scheduled event, attempt, current main,
+reusable workflow revision, every required job and the three sealed artifacts.
+It regenerates the entire candidate tree and checks the bot author and
+committer, branch and evidence again before using the environment key.
+Replays, changed workflows, mixed changes and stale results stop the run.
+
+### Administrator opt-in
+
+1. Keep the existing protected `production` environment and its reviewer and
+   key unchanged. Protect main and release tags, restrict workflow edits and
+   direct writes to trusted maintainers and the publisher, and review all
+   code with access to Actions or deployment credentials. Prevent untrusted
+   workflows from obtaining write tokens or running privileged jobs on main.
+   A branch filter alone cannot isolate workflows sharing main. If these
+   controls cannot be enforced, do not enable patch publication. The existing
+   deletion and force-push rule alone is insufficient. Preserve the publisher's
+   ability to fast-forward main, create release tags and clean up its branches.
+2. Create a separate `orca-patches` environment with **selected deployment
+   branches** limited to the exact branch `main`, no tags, no bypass and no
+   human reviewer. Only the publisher may use it. Generate a separate age
+   identity offline. Store it as `IMAGE_REVIEW_IDENTITY` **only in this
+   environment** and its public recipient as the repository Actions variable
+   `ORCA_PATCH_RECIPIENT`. Never reuse the production identity or expose either
+   identity as a repository or organization secret. Scheduled archives are
+   encrypted to both recipients so a changed inventory can go to production
+   review. Only the patch key can pass the patch recipient check.
+3. Review both distributions of the stable release following the checklist
+   below. Verify the review file against its published distribution hash.
+   Run `python3 -m scripts.orca_patch inventory path/to/review.json` on that
+   reviewed distribution and store the result in `ORCA_PATCH_INVENTORY` as a
+   repository Actions variable. This pins the two component and license
+   inventories, Debian package histories and additional SPDX package lists.
+   A change routes the tested archives to manual production review. Inspect
+   notices, sources and licensing again before updating the fingerprint.
+4. Last, set repository Actions variable `ORCA_PATCH_BASE` to the full 40-digit
+   SHA of the reviewed main commit containing the approved policy and build
+   inputs. Its app and selector must match the published release. Every later
+   commit must be a tagged, reproducible patch child. Review other changes
+   before explicitly choosing a new base. The workflow ID is pinned to
+   `465203835` in this repository. A recreated workflow requires code review.
+   To stop automation, clear the base and cancel any pending runs. Variables
+   are read when a run is queued.
+
+### Manual updates and recovery
+
+For a larger upgrade, a blocked patch or a deliberate retry, review and merge
+a PR changing only [.github/orca-version](.github/orca-version). PR validation
+applies the proposed pins in disposable checkouts on both architectures.
+A push to main changing that file starts preparation. A manual dispatch on
+main can prepare the selected version again. Both require production review.
+The schedule leaves this pending selector alone. Inspect failed or rejected
+candidates before retrying and keep release tags intact. For a partially
+published scheduled release, stop automation and reconcile sources, tags,
+images and the catalog manually. Never rerun an automatic approval or replace
+already published bytes. See [checks and retries](#checks-and-retries).
+
+Subscribe to **Releases** for stable updates and **Issues** for failure reports.
+Check the Actions run link in the issue for the failing gate. Use Actions
+failure notifications for errors that prevent issue creation. No additional
+notification credential is needed.
 
 ## Image distribution review
 
@@ -210,6 +283,9 @@ are unchanged. It cannot establish license compliance on its own.
 
 ### Approve in GitHub
 
+These approval steps apply to manual production deployments. Verified
+patches use the same publication steps in the separate patch environment.
+
 1. Open **Actions → Approve and publish app images** and choose the run for
    the reviewed preparation. Check the summary and linked artifacts within
    seven days. Keep `main` and the candidate unchanged during publication.
@@ -243,7 +319,7 @@ Failures open or update an issue. Review the failing job before retrying.
 - If preparation fails, check the candidate branch, upstream files and signed
   source indexes. A changed or expired candidate needs a new review.
 - A failed promotion can leave a tag, a prerelease with sources or image tags.
-  Check them before retrying **failed jobs** in the same run. Review the
+  Check them before retrying **failed jobs** in the same manual production run. Review the
   production deployment again and confirm that the original inputs match.
   Never move an existing tag, replace a published archive or approve a different
   image for the same version. Use a new revision if the release inputs change.

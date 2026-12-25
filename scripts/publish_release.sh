@@ -4,6 +4,10 @@ candidate="${CANDIDATE_SHA:-$GITHUB_SHA}"
 
 umask 077
 export -n IDENTITY
+if [[ "${PUBLISH_ENV:-}" == orca-patches ]]; then
+  recipient="$(printf '%s\n' "${IDENTITY:?Missing patch identity}" | age-keygen -y)"
+  test "$recipient" = "${ORCA_PATCH_RECIPIENT:?Missing patch recipient}"
+fi
 dist="$RUNNER_TEMP/approved/distribution"
 review="$dist/review.json"
 test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"
@@ -50,6 +54,11 @@ for arch in amd64 arm64; do
   python3 -m scripts.check_release_privacy image "$image" --arch "$arch" --commit "$candidate"
 done
 python3 -m scripts.check_release_privacy publish "$archive" --commit "$candidate"
+if [[ "${PUBLISH_ENV:-}" == orca-patches ]]; then
+  # The source revalidation can take minutes. Refuse a moved or already tagged release.
+  refs="$(git ls-remote --refs origin refs/heads/main "refs/heads/$CANDIDATE_BRANCH" "refs/tags/v$VER" | sort)"
+  test "$refs" = "$(printf '%s\t%s\n' "$GITHUB_SHA" refs/heads/main "$candidate" "refs/heads/$CANDIDATE_BRANCH" | sort)"
+fi
 if git rev-parse --verify -q "refs/tags/v$VER" >/dev/null; then
   test "$(git rev-parse "v$VER^{commit}")" = "$candidate"
 else

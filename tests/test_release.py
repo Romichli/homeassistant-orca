@@ -88,7 +88,7 @@ class ReleaseWorkflows(unittest.TestCase):
         self.assertEqual(sources["steps"][3]["env"]["EXPECTED_SHA"], "${{ inputs.ref }}")
         self.assertNotIn("$GITHUB_SHA", (ROOT / "scripts/prepare_sources.sh").read_text())
 
-    def test_ghcr_requires_manual_opt_in(self):
+    def test_ghcr_defaults_to_protected_production(self):
         workflow = yaml.safe_load((WORKFLOWS / "publish-image.yaml").read_text())
         # PyYAML resolves an unquoted YAML 1.1 'on' key to True.
         triggers = workflow.get("on", workflow.get(True))
@@ -103,14 +103,16 @@ class ReleaseWorkflows(unittest.TestCase):
         jobs = workflow["jobs"]
         self.assertIn("head_repository.full_name == github.repository", jobs["review"]["if"])
         self.assertIn("github.ref == 'refs/heads/main'", jobs["review"]["if"])
-        self.assertEqual(jobs["review"]["permissions"], {"contents": "read", "actions": "read"})
+        self.assertEqual(jobs["review"]["permissions"], {"contents": "read", "actions": "read", "pull-requests": "read"})
         self.assertIn("failure()", jobs["notify"]["if"])
         self.assertCountEqual(jobs["notify"]["needs"], set(jobs) - {"notify"})
         self.assertEqual([name for name, spec in jobs.items()
                           if spec.get("permissions", {}).get("packages") == "write"], ["publish"])
         job = jobs["publish"]
         self.assertEqual(job["needs"], "review")
-        self.assertEqual(job["environment"]["name"], "production")
+        self.assertEqual(job["environment"]["name"],
+                         "${{ needs.review.outputs.automatic == 'true' && 'orca-patches' || 'production' }}")
+        self.assertEqual(job["env"]["PUBLISH_ENV"], job["environment"]["name"])
         self.assertEqual(job["if"], "needs.review.outputs.approved != ''")
         self.assertEqual(str(workflow).count("secrets.IMAGE_REVIEW_IDENTITY"), 1)
         self.assertIn("secrets.IMAGE_REVIEW_IDENTITY", str(job))
@@ -253,6 +255,23 @@ esac''',
         self.execute("activate_release", True)
         self.assertEqual(self.git("rev-parse", "origin/main"), candidate)
         self.assertNotIn("orca-ci/", self.git("ls-remote", "--refs", "origin"))
+
+    def test_patch_identity_and_remote_refs_are_checked_before_tagging(self):
+        candidate = self.env["GITHUB_SHA"]
+        self.git("checkout", "--detach", "origin/main")
+        self.env.update(CANDIDATE_SHA=candidate, CANDIDATE_BRANCH=self.env["GITHUB_REF_NAME"],
+                        GITHUB_SHA=self.git("rev-parse", "HEAD"), GITHUB_REF_NAME="main",
+                        PUBLISH_ENV="orca-patches", ORCA_PATCH_RECIPIENT="patch")
+        keygen = self.root / "age-keygen"
+        keygen.write_text("#!/bin/bash\nread -r value && echo \"$value\"\n")
+        keygen.chmod(0o755)
+        (self.root / "allow-release").touch()
+        self.publish(False)
+        self.assertNotIn("refs/tags/", self.git("ls-remote", "--refs", "origin"))
+        self.env["IDENTITY"] = "patch"
+        self.publish()
+        self.assertIn(candidate + "\trefs/tags/v1.2.3-1", self.git("ls-remote", "--refs", "origin"))
+        self.publish(False)
 
     def test_manual_release_removes_only_the_published_candidate(self):
         branch = "release-candidate/1.2.3-1"

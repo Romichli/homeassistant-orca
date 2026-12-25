@@ -6,7 +6,12 @@ source_file="${1:?missing input}"
 destination="${2:?missing encrypted output}"
 if [[ -n "${RECIPIENT:-}" ]]; then
   [[ "$RECIPIENT" =~ ^age1[a-z0-9]+$ ]]
-  age -r "$RECIPIENT" -o "$destination" "$source_file"
+  recipients=(-r "$RECIPIENT")
+  if [[ -n "${PATCH_RECIPIENT:-}" ]]; then
+    [[ "$PATCH_RECIPIENT" =~ ^age1[a-z0-9]+$ ]]
+    recipients+=(-r "$PATCH_RECIPIENT")
+  fi
+  age "${recipients[@]}" -o "$destination" "$source_file"
 else
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
