@@ -151,7 +151,10 @@ class ScheduledPatch(unittest.TestCase):
     def test_distribution_drift_keeps_manual_gate(self):
         self.report["images"]["amd64"]["additional_packages"].append(["changed", "1"])
         self.stage()
-        policy.review()
+        # Do not emit a real Actions annotation from this simulated mismatch.
+        with redirect_stdout(StringIO()) as output:
+            policy.review()
+        self.assertIn("::warning::Distribution inventory changed.", output.getvalue())
         self.assertFalse(Path("out").exists())
 
     def test_wrong_workflow_fork_stale_commit_missing_or_repeated_results(self):
