@@ -8,6 +8,14 @@
   "customManagers": [
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^\\.github\\/orca-version$/"],
+      "matchStrings": ["^(?<currentValue>v(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*))\\n?$"],
+      "depNameTemplate": "stablyai/orca",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": [
         "/^orca_ade\\/scripts\\/install-agents\\.sh$/",
         "/^orca_ade\\/licenses\\/README\\.md$/",
@@ -31,6 +39,15 @@
     }
   ],
   "packageRules": [
+    {
+      "matchPackageNames": ["stablyai/orca"],
+      "allowedVersions": "/^v(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$/",
+      "ignoreUnstable": true,
+      "separateMajorMinor": false,
+      "branchTopic": "stablyai-orca",
+      "recreateWhen": "never",
+      "prBodyNotes": ["Merging this selector starts candidate preparation. Publication requires production approval."]
+    },
     {
       "matchDatasources": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],

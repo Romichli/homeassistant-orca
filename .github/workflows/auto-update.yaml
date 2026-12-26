@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
     paths: [.github/orca-version]
-  schedule:
-    - cron: "17 5,17 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -16,40 +14,26 @@ permissions:
   contents: read
 
 env:
-  ORCA_PATCH_BASE: ${{ vars.ORCA_PATCH_BASE }}
-  ORCA_PATCH_INVENTORY: ${{ vars.ORCA_PATCH_INVENTORY }}
-  ORCA_PATCH_RECIPIENT: ${{ vars.ORCA_PATCH_RECIPIENT }}
-  ORCA_PATCH_SKIP: ${{ vars.ORCA_PATCH_SKIP }}
   IMAGE_REVIEW_RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
 
 jobs:
   check:
-    permissions:
-      contents: read
-      pull-requests: read
     if: github.ref == 'refs/heads/main' && github.repository == 'Romichli/homeassistant-orca'
     runs-on: ubuntu-latest
     outputs:
       new_orca: ${{ steps.v.outputs.latest }}
       update: ${{ steps.v.outputs.update }}
-      evidence: ${{ steps.v.outputs.evidence }}
       checksums: ${{ steps.v.outputs.checksums }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Discover a stable patch or verify a manually selected target
+      - name: Verify the selected Orca release and its checksums
         id: v
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            python3 -m scripts.orca_patch select >> "$GITHUB_OUTPUT"
-          else
-            python3 scripts/update_upstream.py >> "$GITHUB_OUTPUT"
-          fi
+        run: python3 scripts/update_upstream.py >> "$GITHUB_OUTPUT"
       - name: Require sealing before building
         if: steps.v.outputs.update == 'true'
         run: test -n "$IMAGE_REVIEW_RECIPIENT"
@@ -90,7 +74,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: read
     outputs:
       release_ref: ${{ steps.rc.outputs.sha }}
       branch: ${{ steps.rc.outputs.branch }}
@@ -101,23 +84,16 @@ jobs:
       - name: Stage the tested version on a temporary branch
         id: rc
         env:
-          EVIDENCE: ${{ needs.check.outputs.evidence }}
           NEW_ORCA: ${{ needs.check.outputs.new_orca }}
           CHECKSUMS: ${{ needs.check.outputs.checksums }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          trailer=()
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            [[ "$EVIDENCE" =~ ^[0-9a-f]{64}$ ]]
-            python3 -m scripts.orca_patch select
-            trailer=(-m "Orca-Patch: $EVIDENCE")
-          fi
           python3 scripts/update_upstream.py --apply --expected-checksums "$CHECKSUMS"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/orca-version orca_ade/config.yaml orca_ade/Dockerfile orca_ade/orca-checksums.json VERSIONS.md orca_ade/CHANGELOG.md
-          git commit -m "chore: release ${NEW_ORCA}-1 (Orca ${NEW_ORCA})" "${trailer[@]}"
+          git add orca_ade/config.yaml orca_ade/Dockerfile orca_ade/orca-checksums.json VERSIONS.md orca_ade/CHANGELOG.md
+          git commit -m "chore: release ${NEW_ORCA}-1 (Orca ${NEW_ORCA})"
           BRANCH="orca-ci/${NEW_ORCA}-1/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git push origin "HEAD:refs/heads/$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
@@ -132,7 +108,6 @@ jobs:
     with:
       ref: ${{ needs.bump.outputs.release_ref }}
       prepare_image: true
-      patch: ${{ github.event_name == 'schedule' }}
 
   review:
     needs: [bump, release]

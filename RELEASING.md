@@ -62,9 +62,13 @@ Enable the [Renovate GitHub App](https://github.com/apps/renovate) for this
 repository. It reads [renovate.json](renovate.json) on the default branch.
 Check its Dependency Dashboard for pending proposals and errors. The hosted
 app controls scan frequency. No additional repository secret is required.
-Review dependency PRs manually. Renovate does not control the Orca
-selector or merge changes to trusted workflow and build inputs.
+Use interactive mode with automated PRs and require a configuration file.
+Review each PR manually. Automerge is disabled.
 
+- Renovate tracks stable `vX.Y.Z` releases of `stablyai/orca` in
+  [.github/orca-version](.github/orca-version). It uses one branch across
+  patch, minor and major versions. Review the exact version and both builds
+  again if the branch changes. Closing a proposal declines that version.
 - Renovate groups agent and Pi extension minor and patch updates on Mondays
   (UTC). Major versions are separate. Check npm install scripts and license
   changes. The installer, license inventory and agent rows in
@@ -80,14 +84,33 @@ For a separate release use the app-only revision procedure above.
 
 ## Automated upstream releases
 
-[Auto-update upstream](.github/workflows/auto-update.yaml) checks the latest
-published GitHub release of `stablyai/orca` at 05:17 and 17:17 UTC. GitHub
-[can delay or drop scheduled events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-Monitor the last scheduled check, including inactivity in a public repository.
-No Renovate installation, PR, token from a maintainer or merge bot is needed.
-The app update in Home Assistant remains a user decision.
+Renovate is the only automatic discovery mechanism. [Auto-update upstream](.github/workflows/auto-update.yaml)
+has no schedule. It prepares the selected release when the selector changes
+on `main` or when dispatched manually on `main`. A selector matching the
+catalog requires no build. Publication requires protected production approval.
+Installation in Home Assistant remains a user decision.
 
-**Automatic publication is disabled until an administrator enables it.**
+### Manual updates and recovery
+
+Check for an existing selector PR or pending release before intervening.
+Prefer the open proposal. If Renovate is unavailable, submit a PR changing
+only the selector. Validation tests the proposed pins in disposable checkouts
+on both architectures. Once merged, let preparation finish before merging
+another selector. Inspect a failed or rejected candidate before deliberately
+retrying with a manual dispatch. See [checks and retries](#checks-and-retries).
+
+Subscribe to **Releases** for stable updates and **Issues** for failure reports.
+Check the Actions run link in the issue for the failing gate. Use Actions
+failure notifications for errors that prevent issue creation. No additional
+notification credential is needed.
+
+<details>
+<summary>Inactive scheduled patch policy (reference only)</summary>
+
+The former scheduled route is disconnected. Keep `ORCA_PATCH_BASE` unset.
+The policy below would require a separate reviewed workflow change and
+removal of Renovate's Orca selector before use. Never enable both routes.
+
 When the selector matches the catalog, a scheduled run can select a strictly
 higher patch on the same major and minor. Only a published stable `vX.Y.Z`
 from the expected repository and Actions bot qualifies. The release, annotated
@@ -157,23 +180,7 @@ Replays, changed workflows, mixed changes and stale results stop the run.
    To stop automation, clear the base and cancel any pending runs. Variables
    are read when a run is queued.
 
-### Manual updates and recovery
-
-For a larger upgrade, a blocked patch or a deliberate retry, review and merge
-a PR changing only [.github/orca-version](.github/orca-version). PR validation
-applies the proposed pins in disposable checkouts on both architectures.
-A push to main changing that file starts preparation. A manual dispatch on
-main can prepare the selected version again. Both require production review.
-The schedule leaves this pending selector alone. Inspect failed or rejected
-candidates before retrying and keep release tags intact. For a partially
-published scheduled release, stop automation and reconcile sources, tags,
-images and the catalog manually. Never rerun an automatic approval or replace
-already published bytes. See [checks and retries](#checks-and-retries).
-
-Subscribe to **Releases** for stable updates and **Issues** for failure reports.
-Check the Actions run link in the issue for the failing gate. Use Actions
-failure notifications for errors that prevent issue creation. No additional
-notification credential is needed.
+</details>
 
 ## Image distribution review
 
@@ -192,7 +199,7 @@ workflow inputs, commits, issues or logs.
 The [approval workflow](.github/workflows/publish-image.yaml) runs from
 `main` after a successful preparation. Its read-only job verifies the
 preparation, records the artifact IDs and digests, and shows the candidate
-version, commit, image digests and review hash. A scheduled check without
+version, commit, image digests and review hash. A run without
 a new candidate does not request approval. Check the commit, changelog,
 source coverage and both image digests before approving.
 
@@ -283,8 +290,7 @@ are unchanged. It cannot establish license compliance on its own.
 
 ### Approve in GitHub
 
-These approval steps apply to manual production deployments. Verified
-patches use the same publication steps in the separate patch environment.
+These approval steps apply to all current releases.
 
 1. Open **Actions → Approve and publish app images** and choose the run for
    the reviewed preparation. Check the summary and linked artifacts within
