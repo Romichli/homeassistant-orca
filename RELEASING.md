@@ -78,6 +78,36 @@ selector or merge changes to trusted workflow and build inputs.
 Changes to the image or installer ship with the next approved release.
 For a separate release use the app-only revision procedure above.
 
+## Protect the publisher
+
+Keep `ORCA_PATCH_BASE` unset. Until `PUBLISHER_CLIENT_ID` is set, only an
+approved `production` deployment can use the existing manual publisher.
+
+1. Create a private organization GitHub App installed only on this repository
+   with **Contents write** and mandatory metadata read. Disable webhooks.
+   Use [workload federation](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/creating-a-workload-federation-policy-for-a-github-app)
+   with one policy for this repository, `.github/workflows/publish-image.yaml`,
+   branch `main`, event `workflow_run` only. No private App key is needed.
+   If this preview or the event restriction is unavailable, stop here.
+2. After an isolated rehearsal, set the repository Actions variable
+   `PUBLISHER_CLIENT_ID` to the public client ID. This selects the App for
+   both environments. Only the gated publish job requests OIDC. Each write
+   phase uses a fresh [installation token](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/workload-federation-in-github-apps)
+   and attempts revocation on exit. An exchange failure stops publication.
+   The registry uses the job credential. App pushes can trigger validation.
+   A published selector already equals the catalog, so preparation skips the build.
+3. Keep the existing main deletion and force-push protections without exceptions.
+   Add a separate [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+   requiring PRs and validation for `main`, allowing only this App to bypass it
+   for fast-forwards. For `v*` tags restrict creation to the App, with another
+   rule blocking updates and deletion without exceptions. Keep candidate refs
+   outside these rules. Verify permissions in isolation before enforcement.
+
+Protect all workflow edits. Federation trusts the workflow file on main and
+OIDC permission applies to the whole job. Only trusted, pinned actions and
+main scripts may run there. Never exempt Actions globally. Keep production
+review enabled. Enabling patch publication is a separate decision.
+
 ## Automated upstream releases
 
 [Auto-update upstream](.github/workflows/auto-update.yaml) checks the latest
@@ -122,7 +152,8 @@ Replays, changed workflows, mixed changes and stale results stop the run.
 
 ### Administrator opt-in
 
-1. Keep the existing protected `production` environment and its reviewer and
+1. [Protect the publisher](#protect-the-publisher) first.
+   Keep the existing protected `production` environment and its reviewer and
    key unchanged. Protect main and release tags, restrict workflow edits and
    direct writes to trusted maintainers and the publisher, and review all
    code with access to Actions or deployment credentials. Prevent untrusted
