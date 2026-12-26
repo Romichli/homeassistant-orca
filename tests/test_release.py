@@ -1,4 +1,5 @@
 """Simulate publication without credentials, network or a Docker daemon."""
+from contextlib import chdir
 import hashlib
 import json
 from pathlib import Path
@@ -6,8 +7,11 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
+
+from scripts import publisher
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -107,21 +111,31 @@ class ReleaseWorkflows(unittest.TestCase):
         self.assertIn("failure()", jobs["notify"]["if"])
         self.assertCountEqual(jobs["notify"]["needs"], set(jobs) - {"notify"})
         self.assertEqual([name for name, spec in jobs.items()
-                          if spec.get("permissions", {}).get("packages") == "write"], ["publish"])
+                          if spec.get("permissions", {}).get("packages") == "write"], ["publish", "manual"])
         job = jobs["publish"]
         self.assertEqual(job["needs"], "review")
         self.assertEqual(job["environment"]["name"],
                          "${{ needs.review.outputs.automatic == 'true' && 'orca-patches' || 'production' }}")
         self.assertEqual(job["env"]["PUBLISH_ENV"], job["environment"]["name"])
-        self.assertEqual(job["if"], "needs.review.outputs.approved != ''")
-        self.assertEqual(str(workflow).count("secrets.IMAGE_REVIEW_IDENTITY"), 1)
+        self.assertEqual(job["if"], "needs.review.outputs.approved != '' && vars.PUBLISHER_CLIENT_ID != ''")
+        self.assertEqual(job["permissions"]["contents"], "read")
+        self.assertEqual(job["permissions"]["id-token"], "write")
+        self.assertIs(job["steps"][0]["with"]["persist-credentials"], False)
+        manual = jobs["manual"]
+        self.assertEqual(manual["environment"], "production")
+        self.assertEqual(manual["if"], "needs.review.outputs.approved != '' && "
+                         "needs.review.outputs.automatic != 'true' && vars.PUBLISHER_CLIENT_ID == ''")
+        self.assertNotIn("id-token", manual["permissions"])
+        for key in ("steps", "concurrency", "env", "needs"):
+            self.assertEqual(job[key], manual[key])
+        self.assertEqual(str(job).count("secrets.IMAGE_REVIEW_IDENTITY"), 1)
         self.assertIn("secrets.IMAGE_REVIEW_IDENTITY", str(job))
         self.assertEqual(job["env"]["APPROVED"], "${{ needs.review.outputs.approved }}")
         steps = str(job["steps"])
         self.assertNotIn("docker buildx build", steps)
-        order = ["review_candidate.sh", "publish_release.sh", "git fetch origin --tags",
-                 "verify_distribution.sh", "docker/login-action", "skopeo copy --all --preserve-digests",
-                 "check_public_image.sh", "promote_latest.sh", "activate_release.sh"]
+        order = ["review_candidate.sh", "publish_release.sh", "publisher.py sources", "git fetch origin --tags",
+                 "verify_distribution.sh", "docker login", "skopeo copy --all --preserve-digests",
+                 "check_public_image.sh", "promote_latest.sh", "publisher.py catalog"]
         self.assertEqual(sorted(order, key=steps.index), order)
 
 
@@ -140,7 +154,7 @@ class Publish(unittest.TestCase):
         (self.root / "orca_ade").mkdir()
         (self.root / "orca_ade/CHANGELOG.md").write_text("# Log\n## 1.2.3-1\n- Update\n## 0.1.0-1\n- Old\n")
         for tool, body in {
-            "age": 'cat "${!#}" > "$5"',
+            "age": 'read -r _ && cat "${!#}" > "$5"',
             "docker": 'echo "$*" >> image-calls',
             "gh": '''case "$2" in
   view) test -e released && jq -Rs '{body:.,isPrerelease:true}' released ;;
@@ -216,7 +230,9 @@ esac''',
         self.execute("check_preparation", success)
 
     def publish(self, success=True):
-        self.execute("publish_release", success)
+        result = subprocess.run(["bash", "-ec", "bash scripts/publish_release.sh && bash scripts/create_release.sh"],
+                                cwd=self.root, env=self.env, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode == 0, success, result.stderr)
 
     def check_notes(self):
         notes = (self.root / "released").read_text()
@@ -272,6 +288,39 @@ esac''',
         self.publish()
         self.assertIn(candidate + "\trefs/tags/v1.2.3-1", self.git("ls-remote", "--refs", "origin"))
         self.publish(False)
+
+    def test_isolated_writes_check_scope_and_verified_files(self):
+        candidate = self.env["GITHUB_SHA"]
+        self.git("checkout", "--detach", "origin/main")
+        self.env.update(CANDIDATE_SHA=candidate, CANDIDATE_BRANCH=self.env["GITHUB_REF_NAME"],
+                        GITHUB_SHA=self.git("rev-parse", "HEAD"), GITHUB_REF_NAME="main",
+                        GITHUB_REPOSITORY=publisher.REPO, GITHUB_REPOSITORY_ID="42",
+                        GITHUB_REF="refs/heads/main", GITHUB_WORKFLOW_REF=publisher.WORKFLOW,
+                        GITHUB_EVENT_NAME="workflow_run", PUBLISH_ENV="production", GITHUB_JOB="publish",
+                        PUBLISHER_CLIENT_ID="fixture", ACTIONS_ID_TOKEN_REQUEST_TOKEN="synthetic",
+                        ACTIONS_ID_TOKEN_REQUEST_URL="https://test.actions.githubusercontent.com/issue?job=test")
+        (self.root / "allow-release").touch()
+        responses = [{"value": "fixture"}, dict(id=1, permissions=dict(contents="write"),
+                     account=dict(login=publisher.REPO.split("/")[0]), repository_selection="selected",
+                     suspended_at=None), dict(token="synthetic", permissions=dict(contents="write"),
+                                              repositories=[dict(id=42)]), None]
+        with chdir(self.root), patch.object(publisher, "request") as request:
+            self.execute("publish_release", True)
+            request.side_effect = PermissionError()
+            with self.assertRaises(PermissionError):
+                publisher.publish("sources", self.env)
+            request.side_effect = responses * 3
+            Path("release-notes.md").write_text("changed")
+            with self.assertRaises(subprocess.CalledProcessError):
+                publisher.publish("sources", self.env)
+            self.assertNotIn("refs/tags/", self.git("ls-remote", "--refs", "origin"))
+            self.execute("publish_release", True)
+            publisher.publish("sources", self.env)
+            self.git("fetch", "origin", "--tags")
+            publisher.publish("catalog", self.env)
+            self.assertEqual(self.git("rev-parse", "origin/main"), candidate)
+            self.assertEqual(self.git("rev-parse", "v1.2.3-1"), candidate)
+            self.assertTrue(Path("stable").exists())
 
     def test_manual_release_removes_only_the_published_candidate(self):
         branch = "release-candidate/1.2.3-1"
