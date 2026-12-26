@@ -118,7 +118,6 @@ before enabling Claude Code. This project is independent of Stably AI,
 the Open Home Foundation and the agent vendors.
 
 The badges track validation and the app and Orca versions on `main`.
-Renovate proposes [dependency updates](RELEASING.md#dependency-updates).
-[Scheduled patch checks](RELEASING.md#automated-upstream-releases) run independently.
-Maintainers can opt into automatic publication of verified patches. You choose
-when to install an update in Home Assistant. See [pinned versions](VERSIONS.md).
+Renovate proposes [Orca and dependency updates](RELEASING.md#dependency-updates).
+Maintainers review each proposal and approve publication separately.
+You choose when to install an update in Home Assistant. See [pinned versions](VERSIONS.md).

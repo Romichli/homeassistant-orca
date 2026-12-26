@@ -21,7 +21,7 @@ log messages, workflow strings and new changelog entries must be **English**.
 | `scripts/smoke_agents.sh` | Installs and checks all five agent CLIs in a disposable amd64 container |
 | `scripts/smoke_npm_policy.sh` | Verifies that npm blocks unreviewed dependency scripts offline |
 | `orca_ade/translations/*.yaml` | 21 UI locales; every file must have the same keys as `config.yaml` `schema` |
-| `renovate.json` | Dependency proposals outside the Orca release selector |
+| `renovate.json` | Dependency proposals including the stable Orca release selector |
 | `scripts/update_upstream.py` | Verify the selected Orca release and stage tested pins with `--apply` |
 | `.github/workflows/` | `validate.yaml` and `auto-update.yaml` share read-only `build.yaml`. Only `publish-image.yaml` publishes to GHCR |
 | `VERSIONS.md` | Pinned Orca version and agent CLI versions matching the installer |
@@ -53,8 +53,7 @@ log messages, workflow strings and new changelog entries must be **English**.
    without a tag. Never advance the catalog to a version without verified anonymous
    downloads for both architectures. Only the environment-protected
    `publish-image.yaml` workflow may request package write access, log in to
-   GHCR or promote `latest`. Use protected production approval except for scheduled
-   patches that meet the administrator-enabled policy in `scripts/orca_patch.py`. Follow [RELEASING.md](RELEASING.md) for all new versions.
+   GHCR or promote `latest`. Require protected production approval. Follow [RELEASING.md](RELEASING.md) for all new versions.
 
 ## Branch workflow
 
@@ -117,10 +116,9 @@ docker run --rm -i --entrypoint bash orca-ade-dev -s < scripts/smoke_agents.sh
 - **App-only release**: increase the revision in `config.yaml` (e.g.
   1.4.313-1 → 1.4.313-2) and update the app changelog. The README badges
   read the version fields from the manifest and archive pins on main.
-- **Orca version bump**: scheduled checks discover stable patches. A manual
-  change to `.github/orca-version` on main starts preparation for production
-  review. Never bypass a rejection or change the reviewed policy variables
-  as part of a candidate.
+- **Orca version bump**: Renovate alone discovers stable releases. Review its
+  `.github/orca-version` PR before merging to main for preparation. Avoid
+  parallel selector PRs and keep production approval separate.
 
 ## Security expectations
 

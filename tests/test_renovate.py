@@ -42,12 +42,41 @@ class Renovate(unittest.TestCase):
         build = next(i for i, s in enumerate(steps) if "docker buildx build" in s.get("run", ""))
         self.assertLess(steps.index(stage), build)
 
-    def test_only_the_scheduled_workflow_discovers_orca(self):
+    def test_renovate_proposes_one_stable_orca_selector_update(self):
         target = ".github/orca-version"
-        self.assertNotIn("stablyai/orca", json.dumps(CONFIG))
-        self.assertFalse(list(matches("github-releases", target)))
+        manager, = [m for m in CONFIG["customManagers"] if m.get("depNameTemplate") == "stablyai/orca"]
+        self.assertIn("custom.regex", CONFIG["enabledManagers"])
+        self.assertEqual(manager["datasourceTemplate"], "github-releases")
+        self.assertEqual(manager["versioningTemplate"], "semver-coerced")
+        self.assertEqual(manager["managerFilePatterns"], [r"/^\.github\/orca-version$/"])
+        tag = (ROOT / target).read_text().strip()
+        self.assertEqual(list(matches("github-releases", target)), [{"currentValue": tag}])
+        rule, = [r for r in CONFIG["packageRules"] if "stablyai/orca" in r.get("matchPackageNames", [])]
+        self.assertTrue(rule["ignoreUnstable"])
+        self.assertFalse(rule["separateMajorMinor"])
+        self.assertFalse(rule.get("separateMinorPatch", False))
+        self.assertEqual(rule["branchTopic"], "stablyai-orca")
+        self.assertEqual(rule["recreateWhen"], "never")
+        self.assertNotIn("schedule", rule)
+        allowed = re.compile(rule["allowedVersions"][1:-1])
+        for version in (tag, "v1.4.991", "v2.0.0"):
+            self.assertRegex(version, allowed)
+        for version in ("1.4.991", "v1.4.991-rc.1", "v1.4.991+build", "v1.4", "v01.4.9", "other-v1.2.3"):
+            self.assertNotRegex(version, allowed)
+
+    def test_only_selected_targets_can_start_preparation(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/auto-update.yaml").read_text())
-        self.assertEqual(workflow.get("on", workflow.get(True))["push"], {"branches": ["main"], "paths": [target]})
+        events = workflow.get("on", workflow.get(True))
+        self.assertEqual(events, {
+            "push": {"branches": ["main"], "paths": [".github/orca-version"]},
+            "workflow_dispatch": None,
+        })
+        self.assertFalse(workflow["concurrency"]["cancel-in-progress"])
+        jobs = workflow["jobs"]
+        self.assertNotIn("orca_patch select", str(jobs))
+        self.assertIn("python3 scripts/update_upstream.py", str(jobs["check"]["steps"]))
+        self.assertEqual(jobs["smoke"]["if"], "needs.check.outputs.update == 'true'")
+        self.assertFalse(jobs["release"]["with"].get("patch", False))
 
     def test_npm_pins_match_the_installation_and_notices(self):
         path = "orca_ade/scripts/install-agents.sh"
