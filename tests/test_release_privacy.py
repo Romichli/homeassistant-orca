@@ -153,7 +153,7 @@ class Privacy(unittest.TestCase):
         stage, = [s for s in steps if s.get("id") == "pr"]
         self.assertIn("inspect=true", stage["run"])
         inspect, = [s for s in steps if "prepare_image.sh" in s.get("run", "")]
-        self.assertIn("steps.pr.outputs.inspect == 'true'", inspect["if"])
+        self.assertEqual(inspect["if"], "inputs.prepare_image || steps.pr.outputs.inspect == 'true'")
         for step in steps:
             if "upload-artifact" in step.get("uses", "") or "seal_review" in step.get("run", ""):
                 self.assertEqual(step["if"], "inputs.prepare_image")

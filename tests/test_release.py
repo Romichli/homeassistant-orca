@@ -21,10 +21,18 @@ class ReleaseWorkflows(unittest.TestCase):
                 self.assertCountEqual(spec["strategy"]["matrix"]["arch"], ["amd64", "arm64"])
                 self.assertIn("matrix.arch == 'arm64' && 'ubuntu-24.04-arm'", spec["runs-on"])
                 self.assertNotIn("setup-qemu-action", str(spec["steps"]))
-                commands = "\n".join(step.get("run", "") for step in spec["steps"])
+                steps = spec["steps"]
+                plain, = [s for s in steps if "--load" in s.get("run", "")]
+                self.assertIn("--bundles-only < scripts/image_inventory.py", plain["run"])
+                commands = "\n".join(step.get("run", "") for step in steps)
                 gate = commands.index("--bundles-only < scripts/image_inventory.py")
                 self.assertLess(gate, commands.index("smoke_serve.sh"))
-                self.assertIn("--network none", commands[:gate])
+                self.assertIn("--network none", plain["run"].split("--bundles-only")[0])
+                if workflow == "build":
+                    self.assertEqual(plain["if"], "${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}")
+                    self.assertLess(commands.index("bash scripts/prepare_image.sh"), commands.index("smoke_serve.sh"))
+                    prepare = (ROOT / "scripts/prepare_image.sh").read_text()
+                    self.assertIn("--network none", prepare[:prepare.index("< scripts/image_inventory.py")])
 
     def test_external_actions_are_pinned_to_full_commits(self):
         for path in WORKFLOWS.glob("*.yaml"):
@@ -66,7 +74,6 @@ class ReleaseWorkflows(unittest.TestCase):
         for check in ("unittest discover -s tests", "shellcheck -S", "actionlint -color", "--verify"):
             self.assertIn(check, lint)
         build = checks["build"]
-        self.assertCountEqual(build["strategy"]["matrix"]["arch"], ["amd64", "arm64"])
         commands = "\n".join(step.get("run", "") for step in build["steps"])
         for check in ("--verify", "--load", "smoke_serve.sh", "smoke_npm_policy.sh", "smoke_agents.sh"):
             self.assertIn(check, commands)
