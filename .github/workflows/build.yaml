@@ -127,15 +127,16 @@ jobs:
       - name: Image runtime checks
         run: |
           set -euo pipefail
-          GOT="$(docker run --rm --platform "$PLATFORM" --entrypoint printenv orca-ade-validate:local ORCA_DEFAULT_VERSION)"
-          WANT="$(sed -nE 's/^ARG ORCA_VERSION=(.*)$/\1/p' orca_ade/Dockerfile | head -1)"
-          if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
-            echo "ORCA_DEFAULT_VERSION='$GOT' != ARG '$WANT'"
+          expected="$(jq -er .version orca_ade/orca-checksums.json)"
+          actual="$(docker run --rm --network none --platform "$PLATFORM" --entrypoint sh orca-ade-validate:local -ec '
+            for tool in ip gh cmp ha; do command -v "$tool" >/dev/null; done
+            printenv ORCA_DEFAULT_VERSION
+          ')"
+          if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+            echo "ORCA_DEFAULT_VERSION='$actual' differs from the verified pin '$expected'"
             exit 1
           fi
-          docker run --rm --platform "$PLATFORM" --entrypoint sh orca-ade-validate:local -c \
-            'command -v ip >/dev/null && command -v gh >/dev/null && command -v cmp >/dev/null && command -v ha >/dev/null'
-          echo "ORCA_DEFAULT_VERSION=$GOT, runtime tools ok"
+          echo "ORCA_DEFAULT_VERSION=$actual, runtime tools ok"
 
       - name: Smoke test server install + start inside the image
         run: docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local /opt/orca-ha/scripts/smoke_serve.sh
