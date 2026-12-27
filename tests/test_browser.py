@@ -1,5 +1,4 @@
 """Offline checks for browser opt-in, download verification and isolation."""
-from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -16,27 +15,25 @@ from orca_ade.scripts import browser, sync_agents
 
 class Browser(unittest.TestCase):
     def setUp(self):
-        stack = ExitStack()
-        self.addCleanup(stack.close)
-        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name in ("ENTRY", "SERVER", "PINS", "LAUNCHER", "CACHE", "PROFILE", "RUNTIME"):
-            stack.enter_context(patch.object(browser, name, root / name))
+            self.enterContext(patch.object(browser, name, root / name))
         for name in ("GUEST", "READY", "PACKAGE"):
-            stack.enter_context(patch.object(browser, name, browser.RUNTIME / name))
+            self.enterContext(patch.object(browser, name, browser.RUNTIME / name))
         browser.SERVER.mkdir()
         (browser.SERVER / ".orca-server-version").write_text("1.2.3")
         self.digest = hashlib.sha256(b"valid").hexdigest()
         browser.PINS.write_text(json.dumps({"version": "1.2.3", "browser": {
             "amd64": self.digest, "arm64": self.digest}}))
-        stack.enter_context(patch.object(browser.platform, "machine", return_value="x86_64"))
-        stack.enter_context(patch.object(Path, "home", return_value=root))
-        stack.enter_context(patch.object(browser.os, "chown"))
-        self.free = stack.enter_context(patch.object(browser.shutil, "disk_usage",
-                                                     return_value=SimpleNamespace(free=5000 * browser.MIB)))
-        self.command = stack.enter_context(patch.object(browser.subprocess, "run"))
+        self.enterContext(patch.object(browser.platform, "machine", return_value="x86_64"))
+        self.enterContext(patch.object(Path, "home", return_value=root))
+        self.enterContext(patch.object(browser.os, "chown"))
+        self.free = self.enterContext(patch.object(browser.shutil, "disk_usage",
+                                                   return_value=SimpleNamespace(free=5000 * browser.MIB)))
+        self.command = self.enterContext(patch.object(browser.subprocess, "run"))
         # Fixtures may run as an unprivileged user on CI.
-        stack.enter_context(patch.object(browser, "private_parent",
-                                         side_effect=lambda p: p.mkdir(exist_ok=True)))
+        self.enterContext(patch.object(browser, "private_parent",
+                                       side_effect=lambda p: p.mkdir(exist_ok=True)))
 
     def test_missing_space_or_mismatched_pin_never_activates(self):
         with self.assertRaises(ValueError):
