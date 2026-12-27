@@ -147,18 +147,6 @@ class Privacy(unittest.TestCase):
         self.assertNotIn(b"example.invalid", result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
 
-    def test_pr_inspects_the_release_export_without_uploading_it(self):
-        jobs = yaml.safe_load((ROOT / ".github/workflows/build.yaml").read_text())["jobs"]
-        steps = jobs["build"]["steps"]
-        stage, = [s for s in steps if s.get("id") == "pr"]
-        self.assertIn("inspect=true", stage["run"])
-        inspect, = [s for s in steps if "prepare_image.sh" in s.get("run", "")]
-        self.assertEqual(inspect["if"], "inputs.prepare_image || steps.pr.outputs.inspect == 'true'")
-        for step in steps:
-            if "upload-artifact" in step.get("uses", "") or "seal_review" in step.get("run", ""):
-                self.assertEqual(step["if"], "inputs.prepare_image")
-        self.assertEqual(jobs["sources"]["if"], "inputs.prepare_image")
-
     def test_every_builder_omits_raw_event_and_keeps_attestations(self):
         found = 0
         for path in (ROOT / ".github/workflows").glob("*.yaml"):

@@ -28,11 +28,33 @@ class ReleaseWorkflows(unittest.TestCase):
                 gate = commands.index("--bundles-only < scripts/image_inventory.py")
                 self.assertLess(gate, commands.index("smoke_serve.sh"))
                 self.assertIn("--network none", plain["run"].split("--bundles-only")[0])
-                if workflow == "build":
-                    self.assertEqual(plain["if"], "${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}")
-                    self.assertLess(commands.index("bash scripts/prepare_image.sh"), commands.index("smoke_serve.sh"))
-                    prepare = (ROOT / "scripts/prepare_image.sh").read_text()
-                    self.assertIn("--network none", prepare[:prepare.index("< scripts/image_inventory.py")])
+
+    def test_pr_stages_the_target_before_either_build_without_uploading(self):
+        jobs = yaml.safe_load((WORKFLOWS / "build.yaml").read_text())["jobs"]
+        steps = jobs["build"]["steps"]
+        self.assertEqual(steps[0]["with"]["fetch-depth"], 2)
+        stage, = [s for s in steps if s.get("id") == "pr"]
+        self.assertEqual(stage["if"], "github.event_name == 'pull_request' && !inputs.prepare_image")
+        self.assertEqual(stage["env"]["PR_HEAD"], "${{ github.event.pull_request.head.sha }}")
+        self.assertIn("git rev-parse --verify HEAD^2", stage["run"])
+        self.assertIn("git diff --name-only HEAD^1 HEAD -- .github/orca-version", stage["run"])
+        self.assertIn("inspect=true", stage["run"])
+        self.assertEqual([s for s in steps if "update_upstream.py --apply" in s.get("run", "")], [stage])
+
+        plain, = [s for s in steps if "docker buildx build" in s.get("run", "")]
+        inspect, = [s for s in steps if "bash scripts/prepare_image.sh" in s.get("run", "")]
+        self.assertEqual(plain["if"], "${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}")
+        self.assertEqual(inspect["if"], "inputs.prepare_image || steps.pr.outputs.inspect == 'true'")
+        smoke = next(i for i, step in enumerate(steps) if "smoke_serve.sh" in step.get("run", ""))
+        for build in (plain, inspect):
+            self.assertLess(steps.index(stage), steps.index(build))
+            self.assertLess(steps.index(build), smoke)
+        prepare = (ROOT / "scripts/prepare_image.sh").read_text()
+        self.assertIn("--network none", prepare[:prepare.index("< scripts/image_inventory.py")])
+        for step in steps:
+            if "upload-artifact" in step.get("uses", "") or "seal_review" in step.get("run", ""):
+                self.assertEqual(step["if"], "inputs.prepare_image")
+        self.assertEqual(jobs["sources"]["if"], "inputs.prepare_image")
 
     def test_external_actions_are_pinned_to_full_commits(self):
         for path in WORKFLOWS.glob("*.yaml"):

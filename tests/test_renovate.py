@@ -29,19 +29,6 @@ class Renovate(unittest.TestCase):
         self.assertFalse(CONFIG["automerge"])
         self.assertFalse(any(rule.get("automerge") for rule in CONFIG["packageRules"]))
 
-    def test_pr_builds_exercise_the_proposed_orca_version(self):
-        workflow = yaml.safe_load((ROOT / ".github/workflows/build.yaml").read_text())
-        steps = workflow["jobs"]["build"]["steps"]
-        self.assertEqual(steps[0]["with"]["fetch-depth"], 2)
-        stage, = [s for s in steps if "update_upstream.py --apply" in s.get("run", "")]
-        self.assertIn("github.event_name == 'pull_request'", stage["if"])
-        self.assertIn("!inputs.prepare_image", stage["if"])
-        self.assertEqual(stage["env"]["PR_HEAD"], "${{ github.event.pull_request.head.sha }}")
-        self.assertIn('git rev-parse --verify HEAD^2', stage["run"])
-        self.assertIn('git diff --name-only HEAD^1 HEAD -- .github/orca-version', stage["run"])
-        build = next(i for i, s in enumerate(steps) if "docker buildx build" in s.get("run", ""))
-        self.assertLess(steps.index(stage), build)
-
     def test_renovate_proposes_one_stable_orca_selector_update(self):
         target = ".github/orca-version"
         manager, = [m for m in CONFIG["customManagers"] if m.get("depNameTemplate") == "stablyai/orca"]
