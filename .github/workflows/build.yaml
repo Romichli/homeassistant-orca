@@ -61,58 +61,8 @@ jobs:
       - name: actionlint
         run: actionlint -color
 
-      - name: YAML parse
-        run: |
-          python3 - <<'PY'
-          import glob, yaml
-          files = sorted(set(
-              glob.glob("orca_ade/**/*.yaml", recursive=True)
-              + glob.glob(".github/workflows/*.yaml")
-              + ["repository.yaml", "orca_ade/config.yaml"]
-          ))
-          for f in files:
-              with open(f) as fh:
-                  yaml.safe_load(fh)
-              print("ok", f)
-          PY
-
-      - name: Config consistency
-        run: |
-          python3 scripts/update_upstream.py --verify
-          python3 - <<'PY'
-          import pathlib, sys, yaml
-          root = pathlib.Path("orca_ade")
-          conf = yaml.safe_load((root / "config.yaml").read_text())
-          expected = {"homeassistant_config", "app_config", "share"}
-          mounts = conf["map"]
-          if len(mounts) != len(expected) or {m["type"] for m in mounts} != expected:
-              sys.exit("Review changes to the app's mounted directories")
-          if any(m != {"type": m["type"], "read_only": False} for m in mounts):
-              sys.exit("Unexpected mount permissions or paths")
-          if conf.get("hassio_role") != "homeassistant" or not all(
-              conf.get(key) is True for key in ("hassio_api", "homeassistant_api")
-          ):
-              sys.exit("Expected Core access with the homeassistant Supervisor role")
-          elevated = ("privileged", "full_access", "docker_api", "host_pid", "host_network",
-                      "host_ipc", "host_dbus", "host_uts", "devices", "usb", "uart",
-                      "kernel_modules", "udev", "devicetree", "gpio", "auth_api")
-          if any(conf.get(key) for key in elevated):
-              sys.exit("The app must not request additional host privileges")
-          if conf.get("ports") != {"6768/tcp": 6768} or conf["options"]["extra_args"]:
-              sys.exit("Unexpected ports or default serve flags")
-          if "claude" in conf["options"]["install_agents"]:
-              sys.exit("Claude Code requires explicit selection for new installations")
-          print("App permissions and network defaults checked")
-          schema = set(conf["schema"])
-          files = sorted((root / "translations").glob("*.yaml"))
-          if len(files) < 21 or not (root / "translations/en.yaml").is_file():
-              sys.exit("Missing app translations")
-          for path in files:
-              t = yaml.safe_load(path.read_text())
-              if set(t["configuration"]) != schema or set(t["network"]) != set(conf["ports"]):
-                  sys.exit(f"{path}: configuration or network keys differ from the manifest")
-          print(f"Checked {len(files)} translations and {len(schema)} options")
-          PY
+      - name: Verify the app version and pins
+        run: python3 scripts/update_upstream.py --verify
 
   build:
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}

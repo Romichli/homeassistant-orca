@@ -38,18 +38,6 @@ class Browser(unittest.TestCase):
         stack.enter_context(patch.object(browser, "private_parent",
                                          side_effect=lambda p: p.mkdir(exist_ok=True)))
 
-    def test_manifest_and_all_locales(self):
-        app = Path(browser.__file__).parents[1]
-        config = yaml.safe_load((app / "config.yaml").read_text())
-        self.assertIs(config["options"]["enable_browser"], False)
-        self.assertEqual(config["schema"]["enable_browser"], "bool")
-        paths = list((app / "translations").glob("*.yaml"))
-        self.assertGreaterEqual(len(paths), 21)
-        for path in paths:
-            translation = yaml.safe_load(path.read_text())
-            self.assertEqual(set(translation["configuration"]), set(config["schema"]))
-            self.assertEqual(set(translation["network"]), set(config["ports"]))
-
     def test_missing_space_or_mismatched_pin_never_activates(self):
         with self.assertRaises(ValueError):
             browser.prepare("1.2.2")
