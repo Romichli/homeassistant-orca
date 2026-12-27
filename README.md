@@ -76,21 +76,12 @@ before installing or rebuilding. Keep that change out of the repository.
 
 ## First start
 
-1. In **Configuration**, select the agents you trust. New installs offer
-   OpenCode, Pi and Codex by default. You can start with one agent.
-   Restart the app after changing **Agent CLIs** to update the choices for new workspaces.
-2. Leave **Show pairing link at startup** on. For a phone, keep **Mobile
-   pairing** on. For desktop, turn **Mobile pairing** off. Save the settings.
-3. Start the app and open **Log** privately. The app verifies the Orca
-   download and installs the selected agents. Wait for `Orca server ready`.
-4. On mobile, scan the pairing QR code in Orca. On desktop, paste the private
-   link into **Settings → Remote Orca Servers → Add server**.
-5. Sign in to your chosen agent. Start with a test project in
-   `/share/projects` before letting an agent edit `/homeassistant`.
+Follow the [first-start guide](orca_ade/DOCS.md#first-start) to choose trusted
+agents, pair your phone or desktop and try a project in `/share/projects`.
+Restart the app after changing **Agent CLIs** to update the choices for new workspaces.
 
-After pairing, turn off **Show pairing link at startup** (`show_pairing_on_start`),
-save and restart the app. Orca will stop creating startup links. Paired devices
-keep their access. Keep earlier logs, links and QR codes private.
+Keep logs, QR codes and pairing links private. After pairing, turn off **Show
+pairing link at startup**, save and restart the app. Paired devices keep their access.
 
 ## Using Orca
 
