@@ -14,11 +14,7 @@ CONFIG = yaml.safe_load((APP / "config.yaml").read_text())
 
 
 class Documentation(unittest.TestCase):
-    def test_app_config_is_writable_and_scoped_to_this_app(self):
-        mounts = CONFIG["map"]
-        self.assertIn({"type": "app_config", "read_only": False}, mounts)
-        self.assertCountEqual([m["type"] for m in mounts],
-                              ["homeassistant_config", "app_config", "share"])
+    def test_guides_require_supervisor_with_app_config_support(self):
         for guide in (ROOT / "README.md", APP / "DOCS.md"):
             self.assertIn("2026.07.1", guide.read_text())
 

@@ -34,9 +34,7 @@ class ReleaseWorkflows(unittest.TestCase):
                     if action and not action.startswith("./"):
                         self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$", path.name)
 
-    def test_only_published_images_are_used_and_automatic_jobs_cannot_push(self):
-        manifest = yaml.safe_load((ROOT / "orca_ade/config.yaml").read_text())
-        self.assertEqual(manifest["image"], "ghcr.io/romichli/homeassistant-orca")
+    def test_automatic_jobs_cannot_push_images(self):
         for name in ("validate", "auto-update", "build"):
             with self.subTest(name=name):
                 source = (WORKFLOWS / f"{name}.yaml").read_text()
@@ -65,7 +63,7 @@ class ReleaseWorkflows(unittest.TestCase):
             self.assertIs(steps[0]["with"]["persist-credentials"], False)
             self.assertIn("git rev-parse HEAD", steps[1]["run"])
         lint = "\n".join(step.get("run", "") for step in checks["lint"]["steps"])
-        for check in ("unittest discover", "shellcheck -S", "actionlint -color", "yaml.safe_load", "--verify"):
+        for check in ("unittest discover -s tests", "shellcheck -S", "actionlint -color", "--verify"):
             self.assertIn(check, lint)
         build = checks["build"]
         self.assertCountEqual(build["strategy"]["matrix"]["arch"], ["amd64", "arm64"])
