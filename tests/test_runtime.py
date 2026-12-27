@@ -1,7 +1,6 @@
 """Offline behavior checks. All writes are confined to temporary directories."""
 import hashlib
 import json
-import os
 from pathlib import Path, PurePosixPath
 import shutil
 import socket
@@ -524,19 +523,23 @@ EOF""")
         self.assertNotIn("0.0.1", " ".join(args))
         self.assertEqual(args[-3:], ["--project-root", "/share/projects", "--refuse-public"])
 
-    def test_reserved_arguments_rejected_before_install(self):
+    def assert_rejected_before_install(self, **options):
         self.executable(self.root / "install-orca.sh", 'touch "$HOME/installed"')
-        for flag in ("--json", "--recipe-json", "--port", "--bind", "--pairing-address",
-                     "--supervise", "--reclaim-stale-lock", "--data-root", "--help",
-                     "--version", "-h", "--force", "--yes"):
-            for args in ([flag], [flag + "=private-value"], [flag + " private-value"]):
-                with self.subTest(args=args):
-                    self.options["extra_args"] = args
-                    (self.root / "data/options.json").write_text(json.dumps(self.options))
-                    output = self.command("bash", self.entry, success=False)
-                    self.assertIn("extra_args", output)
-                    self.assertNotIn("private-value", output)
-                    self.assertFalse((self.root / "data/orca/installed").exists())
+        (self.root / "data/options.json").write_text(json.dumps({**self.options, **options}))
+        output = self.command("bash", self.entry, success=False)
+        self.assertFalse((self.root / "data/orca/installed").exists())
+        return output
+
+    def test_reserved_arguments_rejected_before_install(self):
+        flags = ("--json", "--recipe-json", "--port", "--bind", "--pairing-address",
+                 "--supervise", "--reclaim-stale-lock", "--data-root", "--help",
+                 "--version", "-h", "-v", "--force", "--yes", "--allow-public")
+        arguments = [flag + suffix for flag in flags for suffix in ("", "=private-value", " private-value")]
+        for arg in [*arguments, "--allow-public=true"]:
+            with self.subTest(arg=arg):
+                output = self.assert_rejected_before_install(extra_args=[arg])
+                self.assertIn("extra_args", output)
+                self.assertNotIn("private-value", output)
 
     def test_pairing_switch_and_client_type(self):
         self.options.update(show_pairing_on_start=True, mobile_pairing=False)
@@ -563,18 +566,15 @@ EOF""")
         self.assertEqual(args.count("--no-pairing"), 1)
         self.assertEqual(args[-1], "--refuse-public")
 
-    def test_invalid_pairing_option_fails_before_install(self):
-        self.executable(self.root / "install-orca.sh", 'touch "$HOME/installed"')
+    def test_invalid_options_fail_before_install(self):
         for options in (dict(enable_browser="true"), dict(enable_browser=None),
                         dict(enable_local_speech="true"), dict(enable_local_speech=None),
                         dict(show_pairing_on_start="false"), dict(show_pairing_on_start=None),
                         dict(mobile_pairing="false"), dict(extra_args=["--no-pairing=false"]),
-                        dict(extra_args=["--"]), dict(pairing_address="--json"),
-                        dict(pairing_address="host\nother")):
+                        dict(extra_args=["--"]), dict(extra_args=["--no-pairing\n--allow-public"]),
+                        dict(pairing_address="--json"), dict(pairing_address="host\nother")):
             with self.subTest(options=options):
-                (self.root / "data/options.json").write_text(json.dumps({**self.options, **options}))
-                self.command("bash", self.entry, success=False)
-                self.assertFalse((self.root / "data/orca/installed").exists())
+                self.assertIn("invalid app configuration", self.assert_rejected_before_install(**options))
 
     def test_local_speech_only_exposed_after_successful_opt_in(self):
         installer = self.root / "opt/orca-ha/scripts/install-speech.sh"
@@ -695,20 +695,9 @@ cp "$(command -v launcher)" "$2/bin/orca-ide"
         self.assertEqual((home / "packages").read_text().splitlines(), ["offered"] * 5)
         self.assertTrue((home / ".npm-global/bin/pi").is_file())
 
-    def test_reserved_names_and_multiline_arguments(self):
+    def test_port_cannot_be_overridden_by_env_vars(self):
         self.options["env_vars"].append(dict(name="PORT", value="override"))
         self.assertIn("6768", self.start())
-        self.options["extra_args"] = ["--no-pairing\n--allow-public"]
-        (self.root / "data/options.json").write_text(json.dumps(self.options))
-        self.command("bash", self.entry, success=False)
-
-    def test_public_override_fails_before_install(self):
-        for arg in ("--allow-public", "--allow-public=true"):
-            self.options["extra_args"] = [arg]
-            self.executable(self.root / "install-orca.sh", 'touch "$HOME/installed"')
-            (self.root / "data/options.json").write_text(json.dumps(self.options))
-            self.command("bash", self.entry, success=False)
-            self.assertFalse((self.root / "data/orca/installed").exists())
 
     def test_ssh_trust_is_private(self):
         home = self.root / "data/orca"
