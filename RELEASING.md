@@ -319,7 +319,8 @@ These approval steps apply to all current releases.
 ## Checks and retries
 
 Both architectures run linted builds, startup with and without pairing and
-npm script policy checks. The amd64 runner also installs all five agent CLIs.
+npm script policy checks. The amd64 runner also
+[installs and verifies each supported agent CLI](scripts/smoke_agents.sh).
 Failures open or update an issue. Review the failing job before retrying.
 
 - If preparation fails, check the candidate branch, upstream files and signed
