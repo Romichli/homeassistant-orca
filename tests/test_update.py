@@ -183,13 +183,16 @@ class Update(unittest.TestCase):
                 updater.pins()
 
     def test_bump_preserves_agent_pins(self):
-        old_rows = updater.VERSIONS.read_text().splitlines()[-4:]
+        expected = updater.VERSIONS.read_text().replace(
+            f"| Orca server | `stablyai/orca` | `{self.current}` |",
+            "| Orca server | `stablyai/orca` | `999.0.0` |", 1,
+        )
         self.run_update("v999.0.0", "--apply", "--expected-checksums", json.dumps(self.hashes))
         self.assertEqual(json.loads(updater.CHECKSUMS.read_text()),
                          {k: v for k, v in self.hashes.items() if k != "browser"})
         self.assertEqual(self.built_pins(), self.hashes)
         self.assertEqual(updater.pins(), ("999.0.0", "999.0.0-1"))
-        self.assertEqual(old_rows, updater.VERSIONS.read_text().splitlines()[-4:])
+        self.assertEqual(updater.VERSIONS.read_text(), expected)
         self.assertTrue(updater.CHANGELOG.read_text().startswith("# Changelog\n\n## 999.0.0-1\n"))
         self.assertIn("[Orca 999.0.0](https://github.com/stablyai/orca/releases/tag/v999.0.0)",
                       updater.CHANGELOG.read_text())
