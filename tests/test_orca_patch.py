@@ -1,5 +1,5 @@
 """Rehearse the scheduled path against disposable git remotes and local API fixtures."""
-from contextlib import ExitStack, redirect_stdout
+from contextlib import redirect_stdout
 import hashlib
 from io import BytesIO, StringIO
 import json
@@ -19,18 +19,16 @@ class ScheduledPatch(unittest.TestCase):
         return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
 
     def setUp(self):
-        stack = ExitStack()
-        self.addCleanup(stack.close)
-        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        stack.callback(os.chdir, Path.cwd())
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.addCleanup(os.chdir, Path.cwd())
         os.chdir(root)
         for key in ("TARGET", "CONFIG", "CHECKSUMS", "DOCKERFILE", "VERSIONS", "CHANGELOG"):
             src = getattr(pins, key)
             dst = root / src.relative_to(pins.REPO)
             dst.parent.mkdir(exist_ok=True)
             shutil.copyfile(src, dst)
-            stack.enter_context(patch.object(pins, key, dst))
-        stack.enter_context(patch.object(pins, "REPO", root))
+            self.enterContext(patch.object(pins, key, dst))
+        self.enterContext(patch.object(pins, "REPO", root))
         self.current, self.app = pins.pins()
         pins.TARGET.write_text(f"v{self.current}\n")
         prefix, n = self.current.rsplit(".", 1)
@@ -52,7 +50,7 @@ class ScheduledPatch(unittest.TestCase):
         self.report = {"version": self.version + "-1", "images": {
             arch: dict(inventory_sha256="a"*64, debian_sha256="b"*64, additional_packages=[])
             for arch in ("amd64", "arm64")}}
-        stack.enter_context(patch.object(policy, "env", dict(
+        self.enterContext(patch.object(policy, "env", dict(
             GITHUB_SHA=self.base, GITHUB_REPOSITORY=policy.REPO, GITHUB_REF="refs/heads/main",
             GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME="schedule", ORCA_PATCH_BASE=self.base,
             ORCA_PATCH_INVENTORY=policy.inventory(self.report), ORCA_PATCH_RECIPIENT="age1"+"a"*58,
@@ -92,9 +90,9 @@ class ScheduledPatch(unittest.TestCase):
             policy.API+"/releases/latest": dict(tag_name="v"+self.app),
             policy.API+"/actions/runs/42/attempts/1/jobs?per_page=100": dict(total_count=10, jobs=self.jobs),
         }
-        stack.enter_context(patch.object(policy, "api", side_effect=responses.__getitem__))
-        self.pages = stack.enter_context(patch.object(policy, "pages", return_value=[]))
-        stack.enter_context(patch("urllib.request.urlopen", side_effect=lambda *a, **k: BytesIO(sums)))
+        self.enterContext(patch.object(policy, "api", side_effect=responses.__getitem__))
+        self.pages = self.enterContext(patch.object(policy, "pages", return_value=[]))
+        self.enterContext(patch("urllib.request.urlopen", side_effect=lambda *a, **k: BytesIO(sums)))
 
     def stage(self, modify=False):
         result = StringIO()

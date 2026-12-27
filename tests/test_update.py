@@ -1,5 +1,5 @@
 """Release policy checks against disposable copies of the repository files."""
-from contextlib import ExitStack, redirect_stdout
+from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 import hashlib
 import json
@@ -15,18 +15,15 @@ from scripts import update_upstream as updater
 
 class Update(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        stack = ExitStack()
-        self.addCleanup(stack.close)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.files = []
         for attr in ("DOCKERFILE", "CONFIG", "CHECKSUMS", "VERSIONS", "CHANGELOG", "TARGET"):
             original = getattr(updater, attr)
-            path = Path(tmp.name) / original.name
+            path = root / original.name
             shutil.copyfile(original, path)
             if attr != "TARGET":
                 self.files.append(path)
-            stack.enter_context(patch.object(updater, attr, path))
+            self.enterContext(patch.object(updater, attr, path))
         self.hashes = {"version": "999.0.0", "x64": "a" * 64, "arm64": "b" * 64,
                 "browser": {"amd64": "c" * 64, "arm64": "d" * 64}}
         self.release = {"tag_name": "v999.0.0", "assets": []}
@@ -40,8 +37,8 @@ class Update(unittest.TestCase):
                                            "digest": "sha256:" + digest})
         self.release["assets"].insert(0, {"name": "orca-server-sha256sums.txt",
                                        "digest": "sha256:" + hashlib.sha256(self.sums.encode()).hexdigest()})
-        self.get = stack.enter_context(patch.object(updater, "get", side_effect=self.metadata))
-        self.download = stack.enter_context(patch("urllib.request.urlopen", side_effect=self.checksum_file))
+        self.get = self.enterContext(patch.object(updater, "get", side_effect=self.metadata))
+        self.download = self.enterContext(patch("urllib.request.urlopen", side_effect=self.checksum_file))
         self.current, self.app = updater.pins()
 
     def metadata(self, url):
