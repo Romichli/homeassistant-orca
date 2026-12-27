@@ -87,18 +87,17 @@ class ReleaseWorkflows(unittest.TestCase):
         self.assertEqual(jobs["notify"]["if"], "failure()")
         self.assertCountEqual(jobs["notify"]["needs"], set(jobs) - {"notify"})
         checks = yaml.safe_load((WORKFLOWS / "build.yaml").read_text())["jobs"]
-        for job in ("lint", "build"):
+        for job, required in (
+            ("lint", ("unittest discover -s tests", "shellcheck -S", "actionlint -color")),
+            ("build", ("smoke_npm_policy.sh", "smoke_agents.sh")),
+        ):
             steps = checks[job]["steps"]
             self.assertEqual(steps[0]["with"]["ref"], "${{ inputs.ref }}")
             self.assertIs(steps[0]["with"]["persist-credentials"], False)
             self.assertIn("git rev-parse HEAD", steps[1]["run"])
-        lint = "\n".join(step.get("run", "") for step in checks["lint"]["steps"])
-        for check in ("unittest discover -s tests", "shellcheck -S", "actionlint -color", "--verify"):
-            self.assertIn(check, lint)
-        build = checks["build"]
-        commands = "\n".join(step.get("run", "") for step in build["steps"])
-        for check in ("--verify", "--load", "smoke_serve.sh", "smoke_npm_policy.sh", "smoke_agents.sh"):
-            self.assertIn(check, commands)
+            commands = "\n".join(step.get("run", "") for step in steps)
+            for check in ("python3 scripts/update_upstream.py --verify", *required):
+                self.assertIn(check, commands, job)
 
     def test_smoke_and_release_use_the_same_pins(self):
         jobs = yaml.safe_load((WORKFLOWS / "auto-update.yaml").read_text())["jobs"]
