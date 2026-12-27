@@ -18,7 +18,7 @@ log messages, workflow strings and new changelog entries must be **English**.
 | `orca_ade/ha/` | Bundled `home-assistant` skill, `AGENTS.base.md`, `/config/AGENTS.md` seed |
 | `orca_ade/scripts/smoke_serve.sh` | In-image smoke test (installs server, checks flags, waits for "Orca server ready") |
 | `orca_ade/scripts/setup_mcp.py` | Adds missing MCP entries and replaces old inline Supervisor credentials with environment references |
-| `scripts/smoke_agents.sh` | Installs and checks all five agent CLIs in a disposable amd64 container |
+| `scripts/smoke_agents.sh` | Installs and checks all supported agent CLIs in a disposable amd64 container |
 | `scripts/smoke_npm_policy.sh` | Verifies that npm blocks unreviewed dependency scripts offline |
 | `orca_ade/translations/*.yaml` | 21 UI locales; every file must have the same keys as `config.yaml` `schema` |
 | `renovate.json` | Dependency proposals including the stable Orca release selector |
