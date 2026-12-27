@@ -116,8 +116,9 @@ class BundledJavaScript(unittest.TestCase):
     def test_missing_or_redirected_bundle_file_fails(self):
         target = self.paths[1] / "lib/cli.js"
         target.unlink()
-        with self.assertRaisesRegex(ValueError, "Unreviewed yarn"):
-            image_inventory.verify_bundles(*self.paths)
+        with patch.object(image_inventory, "bundle_paths", return_value=self.paths):
+            with self.assertRaisesRegex(ValueError, "Unreviewed yarn"):
+                image_inventory.inventory()
         target.symlink_to(self.paths[0] / "lib/cli.js")
         with self.assertRaisesRegex(ValueError, "symlink"):
             image_inventory.verify_bundles(*self.paths)
