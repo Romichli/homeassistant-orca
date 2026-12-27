@@ -20,8 +20,7 @@ archive="$RUNNER_TEMP/$source_file"
 printf '%s\n' "${IDENTITY:?Missing review identity}" | age -d -i - -o "$archive" "$dist/sources.tar.age"
 checksum="$(jq -er .sources_sha256 "$review")"
 test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$checksum"
-notes="$(mktemp)"
-trap 'rm -f "$notes"' EXIT
+notes="$RUNNER_TEMP/release-notes.md"
 docs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VER"
 printf '%s\n' 'Run Orca on Home Assistant OS and connect from your phone or desktop.' > "$notes"
 awk -v ver="$VER" '/^## /{if (found) exit; found=($2==ver); next} found' orca_ade/CHANGELOG.md >> "$notes"
@@ -54,19 +53,4 @@ for arch in amd64 arm64; do
   python3 -m scripts.check_release_privacy image "$image" --arch "$arch" --commit "$candidate"
 done
 python3 -m scripts.check_release_privacy publish "$archive" --commit "$candidate"
-if [[ "${PUBLISH_ENV:-}" == orca-patches ]]; then
-  # The source revalidation can take minutes. Refuse a moved or already tagged release.
-  refs="$(git ls-remote --refs origin refs/heads/main "refs/heads/$CANDIDATE_BRANCH" "refs/tags/v$VER" | sort)"
-  test "$refs" = "$(printf '%s\t%s\n' "$GITHUB_SHA" refs/heads/main "$candidate" "refs/heads/$CANDIDATE_BRANCH" | sort)"
-fi
-if git rev-parse --verify -q "refs/tags/v$VER" >/dev/null; then
-  test "$(git rev-parse "v$VER^{commit}")" = "$candidate"
-else
-  git push origin "$candidate:refs/tags/v$VER"
-fi
-# A retry can reuse only this exact approval. Never replace existing assets.
-if gh release view "v$VER" --json body,isPrerelease > "$RUNNER_TEMP/release.json"; then
-  jq -e --arg hash "$APPROVED" '.isPrerelease and (.body | contains("<!-- Approved distribution " + $hash + " -->"))' "$RUNNER_TEMP/release.json"
-else
-  gh release create "v$VER" "$archive" --verify-tag --prerelease --title "Orca ADE $VER" --notes-file "$notes"
-fi
+sha256sum "$notes" | cut -d' ' -f1 > "$RUNNER_TEMP/notes.sha256"

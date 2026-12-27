@@ -139,6 +139,13 @@ class Privacy(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.spdx({"packages": [{"name": "sample", "supplier": "test@example.invalid"}]}, "arm64")
 
+    def test_reject_synthetic_claims_and_credentials(self):
+        for value in ("github_" + "triggering_actor", "github_" + "event_payload",
+                      "gh" + "s_" + "x" * 36, "Bearer " + "x" * 40,
+                      "fixture" + "%2540" + "example.invalid", "AGE-SECRET-" + "KEY-1" + "A" * 50):
+            with self.assertRaises(ValueError):
+                guard.scan({"metadata": value})
+
     def test_cli_does_not_echo_private_input(self):
         self.path.write_text("test@example.invalid")
         result = subprocess.run([sys.executable, "-m", "scripts.check_release_privacy",
@@ -167,7 +174,7 @@ class Privacy(unittest.TestCase):
                     if step.get("uses", "").startswith("docker/setup-buildx-action@"):
                         self.assertEqual(step["with"]["driver-opts"], "provenance-add-gha=false")
                         found += 1
-        self.assertEqual(found, 3)
+        self.assertEqual(found, 4)
         image = (ROOT / "scripts/prepare_image.sh").read_text()
         self.assertIn("--sbom=true --provenance=mode=min", image)
         self.assertIn("check_release_privacy image", image)

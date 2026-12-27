@@ -1,5 +1,5 @@
 name: Approve and publish app images
-run-name: Review preparation ${{ github.event.workflow_run.id }} from ${{ github.event.workflow_run.head_branch }}
+run-name: Review preparation ${{ github.event.workflow_run.id }}
 
 on:
   workflow_run:
@@ -16,6 +16,7 @@ env:
   ORCA_PATCH_RECIPIENT: ${{ vars.ORCA_PATCH_RECIPIENT }}
   ORCA_PATCH_SKIP: ${{ vars.ORCA_PATCH_SKIP }}
   IMAGE_REVIEW_RECIPIENT: ${{ vars.IMAGE_REVIEW_RECIPIENT }}
+  PUBLISHER_CLIENT_ID: ${{ vars.PUBLISHER_CLIENT_ID }}
   REVIEW_RUN: ${{ github.event.workflow_run.id }}
 
 jobs:
@@ -50,33 +51,38 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/review_candidate.sh
+      - name: Require a dedicated publisher for automatic patches
+        if: steps.review.outputs.automatic == 'true' && vars.PUBLISHER_CLIENT_ID == ''
+        run: exit 1
 
   publish:
     name: Publish ${{ needs.review.outputs.version }} from run ${{ github.event.workflow_run.id }}
     needs: review
-    if: needs.review.outputs.approved != ''
+    if: needs.review.outputs.approved != '' && vars.PUBLISHER_CLIENT_ID != ''
     environment:
       name: ${{ needs.review.outputs.automatic == 'true' && 'orca-patches' || 'production' }}
       url: ${{ github.event.workflow_run.html_url }}
-    concurrency:
+    concurrency: &publication-lock
       group: publish-image
       cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      id-token: write
       actions: read
       pull-requests: read
       packages: write
-    env:
+    env: &publication-inputs
       PUBLISH_ENV: ${{ needs.review.outputs.automatic == 'true' && 'orca-patches' || 'production' }}
       APPROVED: ${{ needs.review.outputs.approved }}
       EXPECTED_CANDIDATE: ${{ needs.review.outputs.candidate }}
       EXPECTED_ARTIFACTS: ${{ needs.review.outputs.artifacts }}
-    steps:
+    steps: &publication-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Recheck main, candidate and artifacts after approval
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -85,27 +91,34 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq age skopeo gpgv debian-archive-keyring
-      - name: Publish verified sources and verify both sealed images before login
+      - name: Verify the sealed distribution before requesting write access
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IDENTITY: ${{ secrets.IMAGE_REVIEW_IDENTITY }}
+        run: bash scripts/publish_release.sh
+      - name: Tag the verified commit and publish corresponding sources
+        env: &manual-token
+          GH_TOKEN: ${{ github.job == 'manual' && secrets.GITHUB_TOKEN || '' }}
+        run: python3 -I scripts/publisher.py sources
+      - name: Verify public sources and both sealed images before login
         run: |
           set -euo pipefail
-          bash scripts/publish_release.sh
-          env -u IDENTITY git fetch origin --tags
+          git fetch origin --tags
           bash scripts/verify_distribution.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           # Preserve SLSA and SPDX without copying the GitHub event into provenance.
           driver-opts: provenance-add-gha=false
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Copy without rebuilding and assemble the verified manifests
+        env:
+          REGISTRY_AUTH: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          umask 077
+          export -n REGISTRY_AUTH
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s\n' "$REGISTRY_AUTH" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin >/dev/null 2>&1
+          unset REGISTRY_AUTH
+          chmod 600 "${DOCKER_CONFIG:-$HOME/.docker}/config.json"
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/homeassistant-orca"
           review="$RUNNER_TEMP/approved/distribution/review.json"
           version="$(jq -er .version "$review")"
@@ -127,12 +140,26 @@ jobs:
           bash scripts/promote_latest.sh "$version" "sha256:$digest"
 
       - name: Advance the catalog and mark the verified release stable
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash scripts/activate_release.sh
+        env: *manual-token
+        run: python3 -I scripts/publisher.py catalog
+
+  # Preserve protected manual releases until the organization provisions the App.
+  manual:
+    needs: review
+    if: needs.review.outputs.approved != '' && needs.review.outputs.automatic != 'true' && vars.PUBLISHER_CLIENT_ID == ''
+    environment: production
+    concurrency: *publication-lock
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+      packages: write
+    env: *publication-inputs
+    steps: *publication-steps
 
   notify:
-    needs: [review, publish]
+    needs: [review, publish, manual]
     if: >-
       always() && (failure() ||
       (github.event.workflow_run.name == 'Prepare app images' &&
