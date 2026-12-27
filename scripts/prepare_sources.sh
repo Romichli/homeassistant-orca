@@ -2,7 +2,7 @@
 # Keep the raw sources outside the directory uploaded to the public repository.
 set -euo pipefail
 test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = "$EXPECTED_SHA"
-version="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+version="$(python3 scripts/update_upstream.py --app-version)"
 mkdir distribution
 for arch in amd64 arm64; do
   report="review-$arch"
