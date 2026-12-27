@@ -134,6 +134,7 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true")
     mode.add_argument("--verify", action="store_true", help="Check local pins without network access")
+    mode.add_argument("--app-version", action="store_true", help="Verify local pins and print only the app version")
     parser.add_argument("--expected-checksums", help="Require the exact JSON checksums used for smoke tests")
     args = parser.parse_args()
     if args.expected_checksums is not None and not args.apply:
@@ -145,8 +146,8 @@ def main() -> None:
     latest = tag.removeprefix("v")
     if tuple(map(int, latest.split("."))) < tuple(map(int, current.split("."))):
         sys.exit("Refusing to downgrade the Orca release")
-    if args.verify:
-        print(f"version={app}\norca={current}")
+    if args.verify or args.app_version:
+        print(app if args.app_version else f"version={app}\norca={current}")
         return
     if latest == current:
         if args.apply:

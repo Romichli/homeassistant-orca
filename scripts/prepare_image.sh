@@ -8,7 +8,7 @@ case "$arch" in
   *) exit 1 ;;
 esac
 commit="$(git rev-parse HEAD)"
-version="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+version="$(python3 scripts/update_upstream.py --app-version)"
 if [[ "$GITHUB_REF_TYPE" == tag && "v$version" != "$GITHUB_REF_NAME" ]]; then
   echo "Tag does not match app version" >&2
   exit 1

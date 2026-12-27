@@ -8,7 +8,7 @@ export -n IDENTITY
 review="$RUNNER_TEMP/approved/distribution/review.json"
 [[ "$APPROVED" =~ ^[a-f0-9]{64}$ ]]
 test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"
-version="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+version="$(python3 scripts/update_upstream.py --app-version)"
 if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$branch" = "v$version"; fi
 test "$(git rev-parse --verify "refs/tags/v$version^{commit}")" = "$candidate"
 jq -e --arg version "$version" --arg sha "$candidate" --arg run "$REVIEW_RUN" \

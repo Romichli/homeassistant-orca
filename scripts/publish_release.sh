@@ -11,7 +11,7 @@ fi
 dist="$RUNNER_TEMP/approved/distribution"
 review="$dist/review.json"
 test "$(sha256sum "$review" | cut -d' ' -f1)" = "$APPROVED"
-VER="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+VER="$(python3 scripts/update_upstream.py --app-version)"
 jq -e --arg sha "$candidate" --arg run "$REVIEW_RUN" --arg ver "$VER" '
   .sealed == true and .version == $ver and .commit == $sha and .run == $run
   and (.images | keys) == ["amd64","arm64"]' "$review"

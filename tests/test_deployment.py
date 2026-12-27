@@ -27,7 +27,7 @@ class Deployment(unittest.TestCase):
         for key in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV"):
             self.env[key] = str(root / key)
         shutil.copytree(ROOT / "scripts", root / "scripts")
-        (root / "scripts/update_upstream.py").write_text('print("version=1.2.3-1")')
+        (root / "scripts/update_upstream.py").write_text('print("1.2.3-1")')
         (root / "orca_ade").mkdir()
         for path in ["VERSIONS.md", "orca_ade/Dockerfile", "orca_ade/CHANGELOG.md", "orca_ade/orca-checksums.json"]:
             (root / path).touch()

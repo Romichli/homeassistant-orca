@@ -3,7 +3,7 @@
 set -euo pipefail
 candidate="${CANDIDATE_SHA:-$GITHUB_SHA}"
 branch="${CANDIDATE_BRANCH:-$GITHUB_REF_NAME}"
-version="$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')"
+version="$(python3 scripts/update_upstream.py --app-version)"
 [[ "$branch" == "release-candidate/$version" || "$branch" =~ ^"orca-ci/$version/$REVIEW_RUN-"[1-9][0-9]*$ ]]
 ref="refs/heads/$branch"
 tag="refs/tags/v$version"

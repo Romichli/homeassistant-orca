@@ -164,7 +164,7 @@ esac''',
         self.git("commit", "-am", "candidate")
         self.git("push", "origin", "HEAD:refs/heads/" + self.env["GITHUB_REF_NAME"])
         self.env["GITHUB_SHA"] = self.git("rev-parse", "HEAD")
-        (self.root / "scripts/update_upstream.py").write_text('print("version=1.2.3-1")')
+        (self.root / "scripts/update_upstream.py").write_text('print("1.2.3-1")')
         self.run_meta = dict(id=42, conclusion="success", head_branch="main", event="schedule",
                              head_repository={"full_name": self.env["GITHUB_REPOSITORY"]},
                              head_sha=self.git("rev-parse", "origin/main"), path=".github/workflows/auto-update.yaml")

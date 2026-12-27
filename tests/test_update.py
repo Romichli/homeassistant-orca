@@ -141,11 +141,16 @@ class Update(unittest.TestCase):
         self.download.assert_not_called()
 
     def test_offline_verification_checks_the_target_before_merge(self):
-        for bad in ("v0.0.1", "v999.0.0-beta", "v999.0.0\n", "latest"):
-            with self.subTest(bad=bad), self.assertRaises(SystemExit):
-                self.run_update(bad, "--verify")
-        self.run_update("v999.0.0", "--verify")
+        for flag, expected in (("--verify", f"version={self.app}\norca={self.current}\n"),
+                               ("--app-version", self.app + "\n")):
+            for bad in ("v0.0.1", "v999.0.0-beta", "v999.0.0\n", "latest"):
+                with self.subTest(flag=flag, bad=bad), self.assertRaises(SystemExit):
+                    self.run_update(bad, flag)
+            with redirect_stdout(StringIO()) as output:
+                self.run_update("v999.0.0", flag)
+            self.assertEqual(output.getvalue(), expected)
         self.get.assert_not_called()
+        self.download.assert_not_called()
 
     def test_browser_assets_must_be_unique_and_pinned(self):
         assets = self.release["assets"]

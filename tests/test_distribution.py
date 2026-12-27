@@ -228,8 +228,8 @@ class Promotion(unittest.TestCase):
             script = self.root / tool
             script.write_text("#!/bin/bash\n" + code + "\n")
             script.chmod(0o755)
-        version = subprocess.check_output(["python3", "scripts/update_upstream.py", "--verify"],
-                                          text=True, cwd=ROOT).splitlines()[0].split("=")[1]
+        version = subprocess.check_output(["python3", "scripts/update_upstream.py", "--app-version"],
+                                          text=True, cwd=ROOT).strip()
         self.env = dict(PATH=f"{self.root}:/usr/bin:/bin", RUNNER_TEMP=tmp.name, GITHUB_REF_TYPE="branch",
                         REVIEW_RUN="1", GITHUB_SHA="a"*40, TAG_SHA="a"*40, GITHUB_REPOSITORY="test/repo",
                         GITHUB_SERVER_URL="https://example.invalid", IDENTITY="fixture")

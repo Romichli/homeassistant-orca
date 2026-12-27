@@ -39,7 +39,7 @@ for path in VERSIONS.md orca_ade/{Dockerfile,config.yaml,orca-checksums.json,CHA
   git show "$candidate:$path" > "$path"
 done
 bash scripts/check_preparation.sh
-test "$(python3 scripts/update_upstream.py --verify | sed -n 's/^version=//p')" = "$version"
+test "$(python3 scripts/update_upstream.py --app-version)" = "$version"
 if [[ -n "${EXPECTED_CANDIDATE:-}" ]]; then
   test "$candidate" = "$EXPECTED_CANDIDATE"
   test "$digest" = "$APPROVED"
