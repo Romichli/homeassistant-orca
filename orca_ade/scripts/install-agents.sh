@@ -22,11 +22,11 @@ for agent in "$@"; do
     opencode)
       spec=opencode-ai@1.19.6
       policy=(--allow-scripts=opencode-ai --strict-allow-scripts) ;;
-    pi) spec=@earendil-works/pi-coding-agent@1.10.0 ;;
+    pi) spec=@earendil-works/pi-coding-agent@1.12.0 ;;
     claude)
-      spec=@anthropic-ai/claude-code@2.1.353
+      spec=@anthropic-ai/claude-code@2.1.358
       policy=(--allow-scripts=@anthropic-ai/claude-code --strict-allow-scripts) ;;
-    codex) spec=@openai/codex@0.179.0 ;;
+    codex) spec=@openai/codex@0.180.0 ;;
     *) exit 1 ;;
   esac
   stamp="$state/$agent.updated"
@@ -51,7 +51,7 @@ if [[ " $* " == *" pi "* ]] && [ -x "$pi" ]; then
     @juicesharp/rpiv-todo@2.16.0
     @juicesharp/rpiv-ask-user-question@2.16.0
     pi-subagents@0.91.0
-    pi-provider-litellm@5.0.0
+    pi-provider-litellm@5.1.0
     pi-web-access@0.49.0
   )
   for spec in "${defaults[@]}"; do
