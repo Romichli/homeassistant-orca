@@ -88,13 +88,13 @@ transitive dependency, native binary or hosted service.
 | npm package | Version | Declared license or terms |
 |---|---|---|
 | [opencode-ai](https://github.com/anomalyco/opencode) | 1.19.6 | MIT |
-| [@earendil-works/pi-coding-agent](https://github.com/earendil-works/pi) | 1.10.0 | MIT |
-| [@anthropic-ai/claude-code](https://code.claude.com/docs/en/legal-and-compliance) | 2.1.353 | Anthropic terms, all rights reserved |
-| [@openai/codex](https://github.com/openai/codex/blob/main/LICENSE) | 0.179.0 | Apache-2.0 |
+| [@earendil-works/pi-coding-agent](https://github.com/earendil-works/pi) | 1.12.0 | MIT |
+| [@anthropic-ai/claude-code](https://code.claude.com/docs/en/legal-and-compliance) | 2.1.358 | Anthropic terms, all rights reserved |
+| [@openai/codex](https://github.com/openai/codex/blob/main/LICENSE) | 0.180.0 | Apache-2.0 |
 | [@juicesharp/rpiv-todo](https://github.com/juicesharp/rpiv-mono) | 2.16.0 | MIT |
 | [@juicesharp/rpiv-ask-user-question](https://github.com/juicesharp/rpiv-mono) | 2.16.0 | MIT |
 | [pi-subagents](https://github.com/nicobailon/pi-subagents) | 0.91.0 | MIT |
-| [pi-provider-litellm](https://github.com/balcsida/pi-provider-litellm) | 5.0.0 | MIT |
+| [pi-provider-litellm](https://github.com/balcsida/pi-provider-litellm) | 5.1.0 | MIT |
 | [pi-web-access](https://github.com/nicobailon/pi-web-access) | 0.49.0 | MIT |
 
 Claude Code is optional for new installs. Each user signs in directly with
