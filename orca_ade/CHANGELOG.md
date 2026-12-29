@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.326-1
+
+- Update to [Orca 1.4.326](https://github.com/stablyai/orca/releases/tag/v1.4.326).
+
 ## 1.4.324-2
 
 - Update Pi to 1.12.0, Claude Code to 2.1.358, Codex to 0.180.0 and the `pi-provider-litellm` extension to 5.1.0.
