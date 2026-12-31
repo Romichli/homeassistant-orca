@@ -15,7 +15,7 @@ speech=false
 case "${1:-}" in
   "") show_pairing=true ;;
   --no-pairing) show_pairing=false; speech=true ;;
-  --browser) show_pairing=false; browser=true ;;
+  --browser|--browser-ci) show_pairing=false; browser=true ;;
   *) echo "Unexpected smoke test mode" >&2; exit 1 ;;
 esac
 jq -n --arg addr "$ADDR" --argjson show "$show_pairing" --argjson browser "$browser" --argjson speech "$speech" \
@@ -110,7 +110,18 @@ elif local:
 print("Speech model discovery verified")
 PY
     if [ "$browser" = true ]; then
-      grep -q 'Orca browser streaming ready' "$LOG" || { sleep 2; continue; }
+      test -L /opt/Orca/orca-ide
+      test -x /opt/orca-ha/browser-runtime/desktop/orca-ide
+      if [ "$1" = --browser-ci ] && ! setpriv --reuid=42719 --regid=42719 --clear-groups \
+          --no-new-privs unshare --user true 2>/dev/null; then
+        # Default Docker policies can deny user namespaces. Never relax them.
+        test ! -e /opt/orca-ha/browser-runtime/ready.json
+        ! grep -q 'Orca browser streaming ready' "$LOG" || exit 1
+        echo "User namespaces unavailable. Verified browser installation and headless fallback only."
+      else
+        grep -q 'Orca browser streaming ready' "$LOG" || { sleep 2; continue; }
+        echo "Browser streaming ready"
+      fi
     else
       test ! -L /opt/Orca/orca-ide
     fi

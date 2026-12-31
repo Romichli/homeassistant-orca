@@ -45,6 +45,9 @@ def request_local(directory, method, params=None):
         with client.makefile("rb") as stream:
             reply = json.loads(stream.readline(1024 * 1024))
     if reply.get("id") != request["id"] or reply.get("ok") is not True:
+        # Expose only this fixed refusal, never arbitrary server diagnostics.
+        if reply.get("id") == request["id"] and "remote_update_manual_required" in (reply.get("error") or {}).values():
+            raise ValueError("remote_update_manual_required")
         raise ValueError("Orca rejected the local request")
     return reply["result"]
 

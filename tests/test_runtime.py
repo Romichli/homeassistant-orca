@@ -55,6 +55,26 @@ class Sandbox(unittest.TestCase):
         path.write_text("#!/bin/bash\nset -eu\n" + body)
         path.chmod(0o755)
 
+    def server_bundle(self, directory, version, body):
+        # The fake Node runs only our script, never the serve CLI.
+        slot = directory / "orcad"
+        (slot / "out").mkdir(parents=True, exist_ok=True)
+        (slot / "out/package.json").write_text(json.dumps({"version": version}))
+        (slot / ".version").write_text("0.1.0+123456789abc")
+        self.executable(slot / "orcad.js", """
+if [[ "$*" == "--help" ]]; then echo --refuse-public; exit 0; fi
+[[ "$PWD" == "${0%/*}" && "$ORCA_VERSION" == 0.1.0+123456789abc ]]
+[[ "$ORCA_SERVE_SUPERVISED" == 0 && -z "${ORCA_SERVE_SUPERVISOR_IPC+x}" ]]
+[[ "$ORCA_USER_DATA" == "${ORCA_USER_DATA_PATH:-$HOME/.config/orca}" ]]
+""" + body)
+        node = self.bin / "fake-node"
+        self.executable(node, 'exec bash "$@"')
+        digest = hashlib.sha256(node.read_bytes()).hexdigest()
+        (slot / ".runtime-node").write_text(digest)
+        runtime = directory / "runtimes" / f"node-{digest}" / "bin"
+        runtime.mkdir(parents=True, exist_ok=True)
+        shutil.copy(node, runtime / "node")
+
 
 class Snapshot(Sandbox):
     def setUp(self):
@@ -180,15 +200,19 @@ cp "$HOME/${3##*/}" "$2"
 """)
         self.sums = self.root / "orca-server-sha256sums.txt"
         self.installer = self.root / "install-orca.sh"
-        shutil.copyfile(APP / "install-orca.sh", self.installer)
+        self.installer.write_text((APP / "install-orca.sh").read_text().replace(
+            "/opt/orca-ha/scripts", str(APP / "scripts")))
         self.pins = self.root / "orca-checksums.json"
         self.bundle()
 
-    def bundle(self, arch="x64", body='[[ "$*" == "serve --help" ]] && echo --refuse-public'):
+    def bundle(self, arch="x64", version="1.0.0", body='[[ "$*" == "serve --help" ]] && echo --refuse-public'):
         self.name = f"orca-server-linux-{arch}.tar.gz"
         archive = self.root / self.name
         self.executable(self.bin / "stub", body)
+        tree = self.root / "tree"
+        self.server_bundle(tree, version, body)
         with tarfile.open(archive, "w:gz") as tar:
+            tar.add(tree, "server")
             tar.add(self.bin / "stub", "server/bin/orca-ide")
         self.line = hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + self.name + "\n"
         self.sums.write_text(self.line)
@@ -245,7 +269,7 @@ cp "$HOME/${3##*/}" "$2"
         self.bundle(body='''if [[ "$*" == "serve --help" ]]; then echo --refuse-public; exit 0; fi
 echo "fallback $*"''')
         self.install("1.0.0")
-        self.bundle(body='''if [[ "$*" == "serve --help" ]]; then echo --refuse-public; exit 0; fi
+        self.bundle(version="1.0.1", body='''if [[ "$*" == "serve --help" ]]; then echo --refuse-public; exit 0; fi
 ''' + body)
         self.install("1.0.1")
         self.assertTrue((self.root / "server.previous/bin/orca-ide").is_file())
@@ -257,7 +281,7 @@ from start_orca import start
 sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.argv[4])))
 """
         return self.command("python3", "-c", driver, APP / "scripts", self.target, str(port),
-                            str(timeout), "serve", "--port", str(port), "--refuse-public", **kwargs)
+                            str(timeout), "--port", str(port), "--refuse-public", **kwargs)
 
     def test_cached_install_is_probed_and_repaired(self):
         self.install("1.0.0")
@@ -285,6 +309,7 @@ sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.ar
         self.stage_upgrade("echo ok")
         previous = self.root / "server.previous"
         (previous / "bin/orca-ide").unlink()
+        self.bundle(version="1.0.2")
         self.install("1.0.2")
         self.assertEqual((previous / ".orca-server-version").read_text().strip(), "1.0.1")
 
@@ -310,18 +335,31 @@ sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.ar
         self.install("1.0.1")
         output = self.launch()
         self.assertNotIn("private-output", output)
-        self.assertEqual(output.count("fallback serve --port 0 --refuse-public"), 1)
+        self.assertEqual(output.count("fallback --port 0 --refuse-public"), 1)
         self.assertEqual((self.target / ".orca-server-version").read_text().strip(), "1.0.0")
         self.assertFalse((self.root / "server.previous").exists())
         self.assertIn("tar.gz: OK", self.install("1.0.1"))
 
     def test_no_readiness_or_closed_port_times_out(self):
         self.stage_upgrade('echo "Orca server ready"; exec sleep 30')
-        self.assertIn("fallback serve", self.launch(timeout=1.5))
+        self.assertIn("fallback", self.launch(timeout=1.5))
+
+    def test_corrupt_runtime_is_not_executed_on_start_or_rollback(self):
+        self.stage_upgrade("echo unexpected")
+        node, = self.target.glob("runtimes/*/bin/node")
+        self.executable(node, 'touch "$HOME/unverified"')
+        self.assertIn("fallback", self.launch())
+        self.assertFalse((self.root / "unverified").exists())
+        marker = self.target / "orcad/.runtime-node"
+        marker.write_text("../escape")
+        self.launch(success=False)
+        marker.unlink()
+        marker.symlink_to(self.root / "outside")
+        self.launch(success=False)
 
     def test_operator_stop_preserves_pending_upgrade(self):
         self.stage_upgrade('touch "$HOME/starting"; exec sleep 10')
-        with subprocess.Popen(["python3", APP / "scripts/start_orca.py", self.target, "0", "serve"],
+        with subprocess.Popen(["python3", APP / "scripts/start_orca.py", self.target, "0"],
                               cwd=self.root, env=self.env, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True) as process:
             for _ in range(100):
@@ -331,17 +369,19 @@ sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.ar
             process.terminate()
             output, _ = process.communicate(timeout=5)
         self.assertTrue((self.root / "starting").exists())
-        self.assertNotIn("fallback serve", output)
+        self.assertNotIn("fallback", output)
         self.assertEqual((self.target / ".orca-server-version").read_text().strip(), "1.0.1")
         self.assertTrue((self.root / "server.previous").is_dir())
 
     def test_superseded_upgrade_keeps_original_fallback(self):
         self.stage_upgrade("exit 17")
+        self.bundle(version="1.0.2")
         self.install("1.0.2")
-        self.assertIn("fallback serve", self.launch())
+        self.assertIn("fallback", self.launch())
         self.assertEqual((self.target / ".orca-server-version").read_text().strip(), "1.0.0")
 
     def test_damaged_newer_install_is_never_downgraded(self):
+        self.bundle(version="1.0.2")
         self.install("1.0.2")
         self.launcher.unlink()
         self.install("1.0.1", success=False)
@@ -351,7 +391,7 @@ sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.ar
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        self.stage_upgrade("""exec python3 -u - "$3" <<'PY'
+        self.stage_upgrade("""exec python3 -u - "$2" <<'PY'
 import socket, sys, time
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", int(sys.argv[1])))
@@ -364,7 +404,7 @@ PY""")
         output = self.launch(port, timeout=4)
         self.assertIn("Orca server ready", output)
         self.assertIn("still running", output)
-        self.assertNotIn("fallback serve", output)
+        self.assertNotIn("fallback", output)
         self.assertFalse((self.root / "server.previous").exists())
         self.assertEqual((self.target / ".orca-server-version").read_text().strip(), "1.0.1")
 
@@ -387,6 +427,7 @@ PY""")
                 self.assertFalse(list(self.root.glob("server.install.*")))
 
     def test_exact_checksum_and_recovery(self):
+        self.bundle(version="1.2.10")
         self.install("1.2.10")
         self.target.rename(self.root / "server.previous")
         self.sums.unlink()
@@ -394,6 +435,7 @@ PY""")
         self.install("1.2.10")
         self.assertTrue(self.launcher.is_file())
         self.install("1.2.11", success=False)
+        self.bundle(version="1.2.11")
         for bad in [self.line.strip() + ".bak\n", self.line * 2, "0" * 64 + self.line[64:],
                     "invalid  " + self.name, ""]:
             with self.subTest(bad=bad):
@@ -407,6 +449,7 @@ PY""")
 
     def test_failed_activation_restores_old_install(self):
         self.install("1.0.0")
+        self.bundle(version="1.0.1")
         self.executable(self.bin / "mv", """
 [[ "$2" != */new ]] || exit 1
 exec /bin/mv "$@"
@@ -436,10 +479,12 @@ class Startup(Sandbox):
         self.entry = self.root / "run.sh"
         self.entry.write_text(script)
         self.executable(self.root / "install-orca.sh", "exit 0")
-        self.executable(self.root / "data/orca-server/bin/orca-ide", """
+        self.server_bundle(self.root / "data/orca-server", "1.2.3", """
 [[ "$TEST_VALUE" = "from options" && -z "${SHARED_SETTING:-}" ]]
 printf '%s\\n' "$@"
 """)
+        (self.root / "data/orca-server/.orca-server-version").write_text("1.2.3")
+        self.executable(self.root / "data/orca-server/bin/orca-ide", "exit 77")
         self.executable(self.bin / "curl", """
 case "$*" in
   *network/info*) echo '{"data":{"interfaces":[{"type":"ethernet","interface":"eth0","primary":true},{"type":"wireless","interface":"wlan0","ipv4":{"address":["192.168.5.2/24"]}}]}}' ;;
@@ -470,9 +515,20 @@ esac
         self.start()
         self.assertNotIn("orca-browser-check", instructions.read_text())
 
+    def test_profile_and_update_ownership(self):
+        self.env.update(ORCA_SERVE_SUPERVISOR_IPC="1", ORCA_SERVE_SUPERVISED="1",
+                        ORCA_USER_DATA_PATH=str(self.root / "profile"))
+        self.start()
+
+    def test_desktop_control_requires_a_desktop_offer(self):
+        self.options.update(mobile_pairing=False, extra_args=["--grant-desktop-control"])
+        self.assertIn("--grant-desktop-control", self.start())
+        self.executable(self.bin / "curl", "exit 1")
+        self.assertNotIn("--grant-desktop-control", self.start())
+
     def test_setup_and_flags(self):
         for _ in range(2):
-            self.assertEqual(self.start()[-9:], ["serve", "--port", "6768", "--bind", "0.0.0.0",
+            self.assertEqual(self.start()[-8:], ["--port", "6768", "--bind", "0.0.0.0",
                                                  "--pairing-address", "192.168.5.2", "--mobile-pairing", "--refuse-public"])
         home = self.root / "data/orca"
         self.assertFalse((home / ".pi/agent/mcp.json").exists())
@@ -533,13 +589,18 @@ EOF""")
     def test_reserved_arguments_rejected_before_install(self):
         flags = ("--json", "--recipe-json", "--port", "--bind", "--pairing-address",
                  "--supervise", "--reclaim-stale-lock", "--data-root", "--help",
-                 "--version", "-h", "-v", "--force", "--yes", "--allow-public")
+                 "--version", "-h", "-v", "--web-client-root", "--force", "--yes", "--allow-public")
         arguments = [flag + suffix for flag in flags for suffix in ("", "=private-value", " private-value")]
         for arg in [*arguments, "--allow-public=true"]:
             with self.subTest(arg=arg):
                 output = self.assert_rejected_before_install(extra_args=[arg])
                 self.assertIn("extra_args", output)
                 self.assertNotIn("private-value", output)
+
+    def test_extra_arguments_cannot_consume_the_public_access_guard(self):
+        for args in (["--project-root"], ["--project-root", "--no-pairing"],
+                     ["--grant-desktop-control"], ["--web-client-root", "/tmp"]):
+            self.assertIn("extra_args", self.assert_rejected_before_install(extra_args=args))
 
     def test_pairing_switch_and_client_type(self):
         self.options.update(show_pairing_on_start=True, mobile_pairing=False)
@@ -554,7 +615,7 @@ EOF""")
         self.executable(self.bin / "ip", "exit 1")
         args = self.start()
         self.assertFalse((self.root / "data/orca/queried").exists())
-        self.assertEqual(args[-7:], ["serve", "--port", "6768", "--bind", "0.0.0.0",
+        self.assertEqual(args[-6:], ["--port", "6768", "--bind", "0.0.0.0",
                                     "--no-pairing", "--refuse-public"])
 
     def test_no_pairing_takes_priority_over_manual_flags(self):
@@ -583,7 +644,7 @@ EOF""")
 touch "$HOME/speech-installed"
 mkdir -p "$1/node_modules"
 """)
-        self.executable(self.root / "data/orca-server/bin/orca-ide", """
+        self.server_bundle(self.root / "data/orca-server", "1.2.3", """
 printf '%s\\n' "${ORCA_SPEECH_RECOGNIZER_DIR-unset}" > "$HOME/speech-dir"
 """)
         home = self.root / "data/orca"
@@ -642,11 +703,12 @@ printf '%s\\n' "${ORCA_SPEECH_RECOGNIZER_DIR-unset}" > "$HOME/speech-dir"
         previous = self.root / "data/orca-server.previous"
         server.rename(previous)
         (previous / "node_modules").symlink_to(self.root / "data/orca-speech/node_modules")
-        self.executable(server / "bin/orca-ide", """
+        self.server_bundle(server, "1.2.4", """
 printf '%s\\n' "$@" > "$HOME/attempted-flags"
 echo "private startup output" >&2
 exit 1
 """)
+        (server / ".orca-server-version").write_text("1.2.4")
         self.options["extra_args"] = ["--no-pairing"]
         lines = self.start()
         attempted = (self.root / "data/orca/attempted-flags").read_text().splitlines()
@@ -666,10 +728,9 @@ printf '%s\\n' '#!/bin/bash' 'echo offered >> "$HOME/packages"' > "$NPM_CONFIG_P
 chmod +x "$NPM_CONFIG_PREFIX/bin/pi"
 """)
         # Replace the server download with the same test launcher after restore.
-        shutil.copy(self.root / "data/orca-server/bin/orca-ide", self.bin / "launcher")
+        shutil.copytree(self.root / "data/orca-server", self.bin / "bundle")
         self.executable(self.root / "install-orca.sh", """
-mkdir -p "$2/bin"
-cp "$(command -v launcher)" "$2/bin/orca-ide"
+[[ -d "$2" ]] || cp -a "${PATH%%:*}/bundle" "$2"
 """)
         home = self.root / "data/orca"
         (self.root / "config/AGENTS.md").write_text("Personal instructions\n")
