@@ -84,15 +84,15 @@ configuration. Agents still have [administrator access](#security).
 | `git_snapshot` | `false` | Commit changes in `/homeassistant` at app startup. Review files for embedded secrets first. |
 | `env_vars` | `[]` | Extra environment variables for daemon and agents (e.g. `ANTHROPIC_API_KEY`, `GH_TOKEN`). Only names are logged. |
 | `terminal_memory_max` | — | Optional per-terminal cap (needs cgroup v2; usually unavailable in containers). |
-| `extra_args` | `[]` | Additional `orca-ide serve` arguments, one per item. An existing `--no-pairing` overrides both pairing switches. Remove it to use the switches. |
+| `extra_args` | `[]` | Additional server arguments, one per item. An existing `--no-pairing` overrides both pairing switches. Remove it to use the switches. |
 
 Save and restart the app to apply changes. The app pins the Orca version.
-Leave `extra_args` empty for normal use. The app controls networking, public
-access, log format and process supervision. Flags such as `--port`, `--bind`,
-`--pairing-address`, `--allow-public`, `--json`, `--recipe-json` and
-`--supervise`, as well as maintenance commands, stop startup with a
-configuration error. Set the advertised host with `pairing_address`.
-Remove any manual `--mobile-pairing` to let the client switch take effect.
+Leave `extra_args` empty for normal use. Set the advertised host with
+`pairing_address`. The app accepts `--project-root` followed by an absolute
+path, `--grant-desktop-control` for desktop pairing only, and the legacy
+`--no-pairing`, `--mobile-pairing` and `--refuse-public` switches. Remove
+manual pairing flags to use the switches in Configuration. Unsupported or
+conflicting arguments stop startup before installation.
 
 ## Experimental Orca browser
 
@@ -188,6 +188,12 @@ if enabled. Download your chosen models again in the mobile app.
    device access and provider credentials, especially after an incident.
 
 ### Automatic server recovery
+
+The app starts the installed `orcad` directly with its verified Node runtime.
+It leaves any alternative server builds in the profile untouched. Neither
+automatic updates nor update requests from paired devices can switch the
+running server. Use Home Assistant to update the app. The Orca CLI remains
+available for pairing and management.
 
 - At startup the app checks the archive digest marker, the installed launcher
   and its support for `--refuse-public`. An older installation without a

@@ -1,6 +1,9 @@
-"""Supervise the first real start of an Orca upgrade with one rollback attempt."""
+"""Run the installed bundle directly, with one rollback attempt on upgrade."""
+import hashlib
+import json
 import os
 from pathlib import Path
+import re
 import selectors
 import signal
 import socket
@@ -8,6 +11,47 @@ import subprocess
 import sys
 import tempfile
 import time
+
+
+def bundle_command(target, args):
+    # The serve CLI can re-exec a profile slot and grant the server update IPC
+    # even without --supervise. Use the same Node launcher, without that owner.
+    def regular(path):
+        if path.resolve(strict=True) != path or not path.is_file():
+            raise ValueError("Invalid bundle path")
+        return path
+
+    slot = target / "orcad"
+    digest = regular(slot / ".runtime-node").read_text().strip()
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("Invalid Node marker")
+    node = regular(target / "runtimes" / f"node-{digest}" / "bin/node")
+    with node.open("rb") as binary:
+        if hashlib.file_digest(binary, "sha256").hexdigest() != digest:
+            raise ValueError("Node checksum mismatch")
+    version = regular(slot / ".version").read_text().strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\+[a-f0-9]+", version):
+        raise ValueError("Invalid orcad version")
+    app = json.loads(regular(slot / "out/package.json").read_text())["version"]
+    if regular(target / ".orca-server-version").read_text().strip() != app:
+        raise ValueError("Server version mismatch")
+    return [str(node), str(regular(slot / "orcad.js")), *args], version
+
+
+def launch(target, args):
+    command, version = bundle_command(target, args)
+    env = os.environ.copy()
+    for name in ("ORCA_SERVE_SUPERVISOR_IPC", "ORCA_SERVE_SUPERVISOR_APP_ROOT",
+                 "ORCA_SERVE_CANDIDATE_TXN", "ORCA_ORCAD_MANAGED_ACTIVATION_ROOT",
+                 "ORCA_SERVE_RUNTIME", "ORCA_APP_EXECUTABLE", "NODE_CHANNEL_FD",
+                 "BUN_OPTIONS", "BUN_BE_BUN"):
+        env.pop(name, None)
+    config = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    profile = env.get("ORCA_USER_DATA_PATH") or config / "orca"
+    env.update(ORCA_USER_DATA=os.path.abspath(profile), ORCA_VERSION=version,
+               ORCA_SERVE_SUPERVISED="0")
+    os.chdir(target / "orcad")
+    os.execve(command[0], command, env)
 
 
 def listening(port):
@@ -42,7 +86,10 @@ def signal_group(process, signum):
 def start(directory, port, args, timeout=180):
     target = Path(directory)
     previous = Path(directory + ".previous")
-    command = [str(target / "bin/orca-ide"), *args]
+    if not previous.is_dir():
+        launch(target, args)
+    # Validate in the child so a broken bundle also goes through recovery.
+    command = [sys.executable, "-I", __file__, "--launch", directory, *args]
     stopping = False
     confirmed = False
 
@@ -116,8 +163,14 @@ def start(directory, port, args, timeout=180):
     print("[orca-ade] WARNING: Orca failed before readiness, restoring the previous server. "
           "The next app start will retry the pinned version.", flush=True)
     retire(target, previous)
-    os.execv(command[0], command)
+    launch(target, args)
 
 
 if __name__ == "__main__":
-    sys.exit(start(sys.argv[1], int(sys.argv[2]), sys.argv[3:]))
+    try:
+        if sys.argv[1] == "--launch":
+            launch(Path(sys.argv[2]), sys.argv[3:])
+        else:
+            sys.exit(start(sys.argv[1], int(sys.argv[2]), sys.argv[3:]))
+    except (OSError, ValueError, KeyError, TypeError):
+        sys.exit("[orca-ade] Cannot validate or start the installed Orca bundle")

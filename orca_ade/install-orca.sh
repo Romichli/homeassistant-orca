@@ -53,7 +53,10 @@ probe() {
   [ -f "$1/bin/orca-ide" ] && [ -x "$1/bin/orca-ide" ] || return 1
   home="$(mktemp -d "$WORK/probe.XXXXXXXX")" || return 1
   env -i HOME="$home" PATH="$PATH" LANG=C.UTF-8 \
-    timeout -k 5 90 "$1/bin/orca-ide" serve --help >"$WORK/help" 2>&1 &&
+    timeout -k 5 90 /usr/bin/python3 -I /opt/orca-ha/scripts/start_orca.py --launch "$1" --help >"$WORK/help" 2>&1 &&
+    grep -qw -- --refuse-public "$WORK/help" &&
+    env -i HOME="$home" PATH="$PATH" LANG=C.UTF-8 \
+      timeout -k 5 90 "$1/bin/orca-ide" serve --help >"$WORK/help" 2>&1 &&
     grep -qw -- --refuse-public "$WORK/help"
 }
 
@@ -110,9 +113,9 @@ printf '%s  %s\n' "$EXPECTED" "$ARCHIVE" > "$WORK/check"
 
 mkdir "$WORK/new"
 tar -xzf "$WORK/$ARCHIVE" -C "$WORK/new" --strip-components=1 --no-same-owner
-probe "$WORK/new" || die "server failed its pre-install check or lacks --refuse-public"
 printf '%s\n' "$VERSION" > "$WORK/new/.orca-server-version"
 printf '%s\n' "$EXPECTED" > "$WORK/new/.orca-server-sha256"
+probe "$WORK/new" || die "server failed its pre-install check or lacks --refuse-public"
 check_fallback
 displaced="$WORK/displaced"
 if [ -d "$TARGET_DIR" ]; then

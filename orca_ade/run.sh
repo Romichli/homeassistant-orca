@@ -25,12 +25,6 @@ jq -e 'type == "object" and
   ((.install_agents // []) | type == "array" and
   all(.[]; . == "pi" or . == "opencode" or . == "claude" or . == "codex"))' \
   "$OPTIONS_FILE" >/dev/null 2>&1 || die "invalid app configuration"
-# Keep the listener, public access policy and upgrade readiness protocol under app control.
-if ! jq -e 'all((.extra_args // [])[];
-    test("^[[:space:]]*(-[hv]|--(allow-public|bind|port|pairing-address|json|recipe-json|supervise|force|reclaim-stale-lock|data-root|yes|help|version))([=[:space:]]|$)") | not)' \
-    "$OPTIONS_FILE" >/dev/null 2>&1; then
-  die "remove conflicting extra_args (network, output, supervision or maintenance flags) and restart the app"
-fi
 PAIRING_ADDRESS="$(opt pairing_address auto)"
 SHOW_PAIRING_ON_START="$(opt_bool show_pairing_on_start true)"
 MOBILE_PAIRING="$(opt_bool mobile_pairing true)"
@@ -39,6 +33,33 @@ ENABLE_BROWSER="$(opt_bool enable_browser)"
 ENABLE_LOCAL_SPEECH="$(opt_bool enable_local_speech)"
 TERMINAL_MEMORY_MAX="$(opt_raw terminal_memory_max)"
 mapfile -t AGENTS < <(jq -r '(.install_agents // [])[]' "$OPTIONS_FILE")
+
+# Only forward supported orcad options. In particular a missing value must
+# never consume --refuse-public, and legacy --no-pairing always wins.
+extra_args=()
+project_path=false
+desktop_control=false
+extra_lines="$(jq -r '(.extra_args // [])[]' "$OPTIONS_FILE")" || die "could not read extra_args"
+while IFS= read -r extra; do
+  if [ "$project_path" = true ]; then
+    [[ "$extra" == /* ]] || die "extra_args requires an absolute --project-root path"
+    extra_args+=(--project-root "$extra")
+    project_path=false
+    continue
+  fi
+  case "$extra" in
+    --no-pairing) SHOW_PAIRING_ON_START=false ;;
+    --mobile-pairing) MOBILE_PAIRING=true ;;
+    --refuse-public|"") ;;
+    --project-root) project_path=true ;;
+    --grant-desktop-control) desktop_control=true ;;
+    *) die "unsupported or conflicting extra_args" ;;
+  esac
+done <<< "$extra_lines"
+[ "$project_path" = false ] || die "missing --project-root path in extra_args"
+if [ "$desktop_control" = true ] && { [ "$MOBILE_PAIRING" = true ] || [ "$SHOW_PAIRING_ON_START" = false ]; }; then
+  die "extra_args desktop control requires desktop pairing"
+fi
 
 ORCA_HOME=/data/orca
 ORCA_SERVER=/data/orca-server
@@ -96,7 +117,7 @@ fi
 # 1) env files (KEY=VALUE only, no shell evaluation)  2) env_vars option.
 set_agent_var() {
   case "$1" in
-    HOME|PATH|AGENTS|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|ORCA_VERSION|ORCA_DEFAULT_VERSION|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|ENABLE_BROWSER|ENABLE_LOCAL_SPEECH|ORCA_BROWSER_EXECUTABLE|ORCA_SERVE_APPIMAGE|ORCA_SPEECH_RECOGNIZER_DIR|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
+    extra_args|desktop_control|HOME|PATH|AGENTS|AGENT_PATH|OPTIONS_FILE|PORT|ORCA_HOME|ORCA_SERVER|ORCA_VERSION|ORCA_DEFAULT_VERSION|HA_BASE|SUPERVISOR_TOKEN|HASS_TOKEN|HASS_SERVER|PAIRING_ADDRESS|SHOW_PAIRING_ON_START|MOBILE_PAIRING|ENABLE_BROWSER|ENABLE_LOCAL_SPEECH|ORCA_BROWSER_EXECUTABLE|ORCA_SERVE_APPIMAGE|ORCA_SPEECH_RECOGNIZER_DIR|GIT_SNAPSHOT|TERMINAL_MEMORY_MAX)
       warn "ignoring reserved environment variable $1"
       return ;;
   esac
@@ -255,18 +276,6 @@ detect_host_ip() {
     | /usr/bin/python3 -I "$HA_BASE/scripts/pairing_address.py"
 }
 
-# Keep existing --no-pairing configurations private even if mobile pairing is on.
-extra_args=()
-extra_lines="$(jq -r '(.extra_args // [])[]' "$OPTIONS_FILE")" || die "could not read extra_args"
-while IFS= read -r extra; do
-  case "$extra" in
-    --no-pairing) SHOW_PAIRING_ON_START=false ;;
-    --mobile-pairing) MOBILE_PAIRING=true ;;
-    --refuse-public|"") ;;
-    *) extra_args+=("$extra") ;;
-  esac
-done <<< "$extra_lines"
-
 if [ "$SHOW_PAIRING_ON_START" = true ] && [ "$PAIRING_ADDRESS" = "auto" ]; then
   if ! PAIRING_ADDRESS="$(detect_host_ip)" || [ -z "$PAIRING_ADDRESS" ]; then
     SHOW_PAIRING_ON_START=false
@@ -298,10 +307,11 @@ if [ "$ENABLE_BROWSER" = true ]; then
   fi
 fi
 
-ARGS=(serve --port "$PORT" --bind 0.0.0.0)
+ARGS=(--port "$PORT" --bind 0.0.0.0)
 if [ "$SHOW_PAIRING_ON_START" = true ]; then
   ARGS+=(--pairing-address "$PAIRING_ADDRESS")
   if [ "$MOBILE_PAIRING" = true ]; then ARGS+=(--mobile-pairing); fi
+  if [ "$desktop_control" = true ]; then ARGS+=(--grant-desktop-control); fi
   log "After pairing, turn off show_pairing_on_start and restart the app to stop creating startup links."
 fi
 ARGS+=("${extra_args[@]}")
@@ -314,7 +324,4 @@ log "Orca starting on 0.0.0.0:${PORT}"
 if jq -e '.install_agents | type == "array"' "$OPTIONS_FILE" >/dev/null; then
   env -i HOME="$HOME" /usr/bin/python3 -I "$HA_BASE/scripts/sync_agents.py" "$$" "${AGENTS[@]}" &
 fi
-if [ -d "${ORCA_SERVER}.previous" ]; then
-  exec /usr/bin/python3 -I "$HA_BASE/scripts/start_orca.py" "$ORCA_SERVER" "$PORT" "${ARGS[@]}"
-fi
-exec "${ORCA_SERVER}/bin/orca-ide" "${ARGS[@]}"
+exec /usr/bin/python3 -I "$HA_BASE/scripts/start_orca.py" "$ORCA_SERVER" "$PORT" "${ARGS[@]}"
