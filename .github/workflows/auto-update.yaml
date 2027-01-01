@@ -61,7 +61,8 @@ jobs:
         run: |
           set -euo pipefail
           jq -e . <<< "$CHECKSUMS" > orca_ade/orca-checksums.json
-          docker buildx build --load --platform "$PLATFORM" \
+          # This preflight stays on one runner. The exact release commit gets its own OCI export.
+          docker buildx build --output type=docker,compression=uncompressed --platform "$PLATFORM" \
             --build-arg ORCA_VERSION="$ORCA_NEW" -t orca-ade-smoke:test ./orca_ade
           docker run --rm -i --network none --platform "$PLATFORM" --entrypoint python3 \
             orca-ade-smoke:test -I - --bundles-only < scripts/image_inventory.py

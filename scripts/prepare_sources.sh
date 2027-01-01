@@ -27,8 +27,9 @@ if [[ -n "${RECIPIENT:-}" ]]; then
   test -s distribution/sources.tar.age
   sealed=true
 fi
+sources_sha256="$(sha256sum sources.tar | cut -d' ' -f1)"
 jq -n --arg version "$version" --arg sha "$EXPECTED_SHA" --arg run "$GITHUB_RUN_ID" \
-  --arg sources "$(sha256sum sources.tar | cut -d' ' -f1)" --argjson sealed "$sealed" \
+  --arg sources "$sources_sha256" --argjson sealed "$sealed" \
   --slurpfile amd review-amd64/image.json --slurpfile arm review-arm64/image.json \
   '{version:$version, commit:$sha, run:$run, sealed:$sealed, sources_sha256:$sources,
     images:{amd64:$amd[0], arm64:$arm[0]}}' > distribution/review.json
@@ -39,5 +40,5 @@ jq -n --arg version "$version" --arg sha "$EXPECTED_SHA" --arg run "$GITHUB_RUN_
   echo
   sha256sum distribution/review.json
   echo
-  sha256sum sources.tar
+  echo "$sources_sha256  sources.tar"
 } >> "$GITHUB_STEP_SUMMARY"

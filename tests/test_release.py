@@ -22,11 +22,12 @@ class ReleaseWorkflows(unittest.TestCase):
                 self.assertIn("matrix.arch == 'arm64' && 'ubuntu-24.04-arm'", spec["runs-on"])
                 self.assertNotIn("setup-qemu-action", str(spec["steps"]))
                 steps = spec["steps"]
-                plain, = [s for s in steps if "--load" in s.get("run", "")]
+                plain, = [s for s in steps if "--output type=docker,compression=uncompressed" in s.get("run", "")]
                 self.assertIn("--bundles-only < scripts/image_inventory.py", plain["run"])
                 commands = "\n".join(step.get("run", "") for step in steps)
                 gate = commands.index("--bundles-only < scripts/image_inventory.py")
-                self.assertLess(gate, commands.index("smoke_serve.sh"))
+                smoke = "smoke_serve.sh" if workflow == "auto-update" else "bash scripts/smoke_image.sh"
+                self.assertLess(gate, commands.index(smoke))
                 self.assertIn("--network none", plain["run"].split("--bundles-only")[0])
 
     def test_pr_stages_the_target_before_either_build_without_uploading(self):
@@ -45,7 +46,9 @@ class ReleaseWorkflows(unittest.TestCase):
         inspect, = [s for s in steps if "bash scripts/prepare_image.sh" in s.get("run", "")]
         self.assertEqual(plain["if"], "${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}")
         self.assertEqual(inspect["if"], "inputs.prepare_image || steps.pr.outputs.inspect == 'true'")
-        smoke = next(i for i, step in enumerate(steps) if "smoke_serve.sh" in step.get("run", ""))
+        self.assertEqual(inspect["env"]["PREPARE_IMAGE"], "${{ inputs.prepare_image }}")
+        self.assertIn("--install-tools", inspect["run"])
+        smoke = next(i for i, step in enumerate(steps) if "bash scripts/smoke_image.sh" in step.get("run", ""))
         for build in (plain, inspect):
             self.assertLess(steps.index(stage), steps.index(build))
             self.assertLess(steps.index(build), smoke)
@@ -89,7 +92,7 @@ class ReleaseWorkflows(unittest.TestCase):
         checks = yaml.safe_load((WORKFLOWS / "build.yaml").read_text())["jobs"]
         for job, required in (
             ("lint", ("unittest discover -s tests", "shellcheck -S", "actionlint -color")),
-            ("build", ("smoke_npm_policy.sh", "smoke_agents.sh")),
+            ("build", ("bash scripts/smoke_image.sh",)),
         ):
             steps = checks[job]["steps"]
             self.assertEqual(steps[0]["with"]["ref"], "${{ inputs.ref }}")
@@ -149,6 +152,103 @@ class ReleaseWorkflows(unittest.TestCase):
                  "verify_distribution.sh", "docker/login-action", "skopeo copy --all --preserve-digests",
                  "check_public_image.sh", "promote_latest.sh", "activate_release.sh"]
         self.assertEqual(sorted(order, key=steps.index), order)
+
+
+class SmokeContainers(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for folder in ("scripts", "tests", "orca_ade"):
+            (self.root / folder).mkdir()
+        for script in ("smoke_image.sh", "parallel.sh"):
+            shutil.copy(ROOT / "scripts" / script, self.root / "scripts")
+        for script in ("scripts/smoke_agents.sh", "scripts/smoke_npm_policy.sh", "tests/smoke_pinned.py"):
+            (self.root / script).write_text(Path(script).stem)
+        docker = self.root / "docker"
+        docker.write_text("""#!/bin/bash
+set -eu
+if [[ $1 == image ]]; then echo verified-image; exit; fi
+[[ "$*" == "run --rm "*"--platform $PLATFORM "*" verified-image "* ]]
+case "${!#}" in
+  */smoke_serve.sh) check=pairing ;;
+  --no-pairing|--browser-ci) check=${!#} ;;
+  -s|-) check=$(cat) ;;
+  *) exit 2 ;;
+esac
+case "$check" in
+  smoke_npm_policy) limit=2m; [[ "$*" == *" --network none "* ]] ;;
+  smoke_pinned) limit=10m ;;
+  smoke_agents) limit=20m ;;
+  *) limit=8m ;;
+esac
+[[ "$*" == *" --entrypoint timeout verified-image -k 10s $limit "* ]]
+if [[ "$*" == *" -v "* ]]; then
+  [[ "$*" == *" -e ORCA_DEFAULT_VERSION=1.4.329 -v $PWD/tests/orca-1.4.329.json:/orca-checksums.json:ro "* ]]
+  check="fixture-$check"
+fi
+echo "$check" >> calls
+[[ $check != "$FAIL" ]]
+""")
+        docker.chmod(0o755)
+
+    def smoke(self, arch, event, failure="", version="1.4.329"):
+        (self.root / "orca_ade/orca-checksums.json").write_text(json.dumps({"version": version}))
+        calls = self.root / "calls"
+        calls.write_text("")
+        env = dict(PATH=f"{self.root}:/usr/bin:/bin", PLATFORM=f"linux/{arch}", GITHUB_EVENT_NAME=event,
+                   FAIL=failure)
+        result = subprocess.run(["bash", "scripts/smoke_image.sh"], cwd=self.root, env=env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode == 0, not failure, result.stderr)
+        return calls.read_text().splitlines()
+
+    def test_native_coverage_in_fresh_containers(self):
+        for arch in ("amd64", "arm64"):
+            checks = ["pairing", "--no-pairing", "smoke_npm_policy"]
+            if arch == "amd64":
+                checks.append("smoke_agents")
+            self.assertCountEqual(self.smoke(arch, "push"), checks)
+            self.assertCountEqual(self.smoke(arch, "workflow_dispatch"), checks)
+            checks.extend(["smoke_pinned", "--browser-ci"])
+            self.assertCountEqual(self.smoke(arch, "pull_request"), checks)
+            fixture = ["fixture-" + c for c in ("pairing", "--no-pairing", "smoke_pinned", "--browser-ci")]
+            self.assertCountEqual(self.smoke(arch, "pull_request", version="1.4.328"), checks + fixture)
+
+    def test_each_failed_check_fails_the_whole_step(self):
+        for failure in ("pairing", "--no-pairing", "smoke_npm_policy", "smoke_agents",
+                        "smoke_pinned", "--browser-ci", "fixture-pairing"):
+            with self.subTest(failure=failure):
+                self.assertIn(failure, self.smoke("amd64", "pull_request", failure, "1.4.328"))
+
+    def test_export_and_tool_installation_must_both_succeed_before_inspection(self):
+        for tool, body in {
+            "git": "echo candidate",
+            "sudo": 'echo "$*" >> tools\n[[ $2 != "$FAIL" ]]',
+            "docker": '[[ $1 == buildx && $FAIL != export ]]',
+            "python3": """if [[ $1 == scripts/update_upstream.py ]]; then echo 1.2.3-1; exit; fi
+[[ $2 == scripts.check_release_privacy && $3 == image ]]
+touch "$RUNNER_TEMP/inspected"
+exit 42""",
+        }.items():
+            path = self.root / tool
+            path.write_text("#!/bin/bash\nset -eu\n" + body + "\n")
+            path.chmod(0o755)
+        shutil.copy(ROOT / "scripts/prepare_image.sh", self.root / "scripts")
+        for failure, seal in (("update", "true"), ("install", "true"), ("export", "false"),
+                              ("", "true"), ("", "false")):
+            with self.subTest(failure=failure, seal=seal):
+                work = self.root / f"{failure}-{seal}"
+                work.mkdir()
+                env = dict(PATH=f"{self.root}:/usr/bin:/bin", RUNNER_TEMP=str(work), PLATFORM="linux/amd64",
+                           PREPARE_IMAGE=seal, GITHUB_REF_TYPE="branch", GITHUB_SERVER_URL="https://example.invalid",
+                           GITHUB_REPOSITORY="test/repo", FAIL=failure)
+                result = subprocess.run(["bash", "scripts/prepare_image.sh", "--install-tools"],
+                                        env=env, cwd=self.root, timeout=10, capture_output=True)
+                self.assertEqual((work / "inspected").exists(), not failure)
+                self.assertEqual(result.returncode, 1 if failure else 42)
+                if not failure:
+                    install = (self.root / "tools").read_text().splitlines()[-1].split()
+                    self.assertIn("skopeo", install)
+                    self.assertEqual("age" in install, seal == "true")
 
 
 class Publish(unittest.TestCase):
@@ -437,6 +537,68 @@ printf %s "$4" > "${dir#dir:}/manifest.json"
         self.review["images"]["arm64"] = self.review["images"]["amd64"]
         self.approve()
         self.assertNotEqual(pull(digest), 0)
+
+    def test_publication_joins_both_copies_before_index_and_both_pulls_before_latest(self):
+        steps = yaml.safe_load((WORKFLOWS / "publish-image.yaml").read_text())["jobs"]["publish"]["steps"]
+        copy, = [step["run"] for step in steps if "skopeo copy --all" in step.get("run", "")]
+        self.git("tag", "v" + self.env["VER"])
+        manifests = []
+        for arch, image in self.review["images"].items():
+            for key in ("index", "attestation", "image"):
+                name = arch if key == "image" else arch + key
+                image[key] = "sha256:" + hashlib.sha256(name.encode()).hexdigest()
+            manifests.extend([{"platform": {"os": "linux", "architecture": arch}, "digest": image["image"]},
+                              {"platform": {"os": "unknown"}, "digest": image["attestation"]}])
+        self.approve()
+        (self.root / "registry").write_text(json.dumps({"manifests": manifests}))
+        tool = self.root / "skopeo"
+        tool.write_text("""#!/bin/bash
+set -eu
+case "$1" in
+  inspect) cat registry; exit ;;
+  copy)
+    phase=push
+    [[ $2 == --all && $3 == --preserve-digests ]]
+    arch=${4##*/}
+    arch=${arch%.tar}
+    [[ $5 == "docker://ghcr.io/fixture/homeassistant-orca:$arch-$VER" ]] ;;
+  --override-os)
+    phase=pull
+    arch=$4
+    [[ "$*" == *"--src-no-creds "* ]]
+    dir=${!#}
+    mkdir "${dir#dir:}"
+    printf %s "$arch" > "${dir#dir:}/manifest.json" ;;
+  *) exit 1 ;;
+esac
+touch "$phase-$arch"
+# Neither transfer can finish unless its sibling was also started.
+for _ in {1..100}; do
+  if [[ -e $phase-amd64 && -e $phase-arm64 ]]; then
+    [[ $FAIL != "$phase-$arch" ]]
+    exit
+  fi
+  sleep 0.02
+done
+exit 2
+""")
+        tool.chmod(0o755)
+        for failure in ("", "push-amd64", "push-arm64", "pull-amd64", "pull-arm64"):
+            with self.subTest(failure=failure):
+                calls = self.root / "image-calls"
+                calls.write_text("")
+                for phase in ("push", "pull"):
+                    for arch in self.review["images"]:
+                        (self.root / f"{phase}-{arch}").unlink(missing_ok=True)
+                result = subprocess.run(["bash", "-c", copy], cwd=self.root, timeout=10,
+                                        env=dict(self.env, TMPDIR=str(self.root), FAIL=failure),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                published = calls.read_text()
+                self.assertEqual(":latest" in published, not failure)
+                self.assertEqual(":" + self.env["VER"] in published, not failure.startswith("push"))
+                for image in self.review["images"].values():
+                    self.assertEqual("@" + image["index"] in published, not failure.startswith("push"))
 
     def test_manual_promotion_targets_the_checked_index_by_digest(self):
         digest = "sha256:" + "a" * 64

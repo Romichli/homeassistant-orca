@@ -2,14 +2,16 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
-from scripts import collect_sources as sources, image_inventory, review_oci
+from scripts import collect_sources as sources, image_inventory, review_artifacts, review_oci
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +48,113 @@ class Sources(unittest.TestCase):
             for sha, size in ((digest(b"evil"), 4), (digest(b"good"), 1)):
                 with self.assertRaises(ValueError):
                     sources.fetch("https://example.invalid", file, sha, size)
+
+    def test_partial_integrity_expectations_fail_before_request(self):
+        with patch.object(subprocess, "run") as curl:
+            for sha, size in ((digest(b"good"), None), (None, 4)):
+                with self.subTest(sha=sha, size=size), self.assertRaisesRegex(ValueError, "both"):
+                    sources.fetch("https://example.invalid", Path("unused"), sha, size)
+            curl.assert_not_called()
+
+    def test_retry_after_honors_seconds_and_dates_with_a_finite_wait(self):
+        for header, delay in ((b"10", 10), (b"Thu, 01 Jan 1970 00:00:15 GMT", 15), (b"bad", 1)):
+            failure = subprocess.CalledProcessError(22, "curl", output=header)
+            with self.subTest(header=header), patch("time.sleep") as sleep, patch("time.time", return_value=0), \
+                    patch.object(subprocess, "run", side_effect=[failure, None]) as curl:
+                sources.fetch("https://example.invalid", Path("unused"))
+                self.assertIn("%header{retry-after}", curl.call_args.args[0])
+                sleep.assert_called_once_with(delay)
+        failure = subprocess.CalledProcessError(22, "curl", output=b"9999")
+        with patch("time.sleep") as sleep, patch.object(subprocess, "run", side_effect=failure) as curl:
+            with self.assertRaises(subprocess.CalledProcessError):
+                sources.fetch("https://example.invalid", Path("unused"))
+            sleep.assert_not_called()
+            curl.assert_called_once()
+
+    def test_disk_limit_applies_to_the_complete_file_even_on_resume(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        curl = root / "curl"
+        # Simulate curl accepting too much data without an accurate Content-Length.
+        curl.write_text("""#!/bin/bash
+if [[ $PARTIAL == yes && ! -e ${!#} ]]; then printf go > "${!#}"; exit 18; fi
+if [[ $* == *--continue-at* ]]; then printf 'od!!' >> "${!#}"; else printf 'good!!' > "${!#}"; fi
+""")
+        curl.chmod(0o755)
+        for partial in ("yes", "no"):
+            path = root / partial
+            with patch.dict(os.environ, PATH=f"{root}:/usr/bin:/bin", PARTIAL=partial), patch("time.sleep"):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    sources.fetch("https://example.invalid", path, digest(b"good"), 4)
+                self.assertEqual(path.read_bytes(), b"good")
+
+    def test_slow_download_resumes_then_hashes_the_entire_file(self):
+        # Reproduce the curl 28 offset in run 52984266388 using a sparse file.
+        received, size = 110086228, 138775676
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "large.tar"
+        with path.open("wb") as stream:
+            stream.truncate(size)
+        expected = sources.sha256(path)
+        path.unlink()
+
+        def transfer(command, check, stdout=None):
+            self.assertTrue(check)
+            self.assertIn("--speed-time", command)
+            self.assertIn("--speed-limit", command)
+            if not path.exists():
+                self.assertLess(int(command[command.index("--max-time") + 1]), 300)
+                with path.open("wb") as stream:
+                    stream.truncate(received)
+                raise subprocess.CalledProcessError(28, command)
+            self.assertEqual(command[command.index("--continue-at") + 1], "-")
+            self.assertEqual(path.stat().st_size, received)
+            with path.open("ab") as stream:
+                stream.truncate(size)
+
+        with patch.object(subprocess, "run", side_effect=transfer), patch("time.sleep"):
+            sources.fetch("https://example.invalid", path, expected, size)
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                sources.fetch("https://example.invalid", path, "0"*64, size)
+
+    def test_range_refusal_restarts_and_unpinned_downloads_never_resume(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "file"
+
+        def transfer(command, check, stdout=None):
+            if not path.exists():
+                path.write_bytes(b"bad")
+                raise subprocess.CalledProcessError(18, command)
+            if "--continue-at" in command:
+                raise subprocess.CalledProcessError(33, command)
+            path.write_bytes(b"good")
+
+        for args, count in (((digest(b"good"), 4), 3), ((), 2)):
+            with patch.object(subprocess, "run", side_effect=transfer) as curl, patch("time.sleep"):
+                sources.fetch("https://example.invalid", path, *args)
+                self.assertEqual(curl.call_count, count)
+                self.assertEqual(path.read_bytes(), b"good")
+                path.unlink()
+
+    def test_repeated_stalls_exhaust_a_finite_budget(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "file"
+        with patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(28, "curl")) as curl, \
+                patch("time.sleep"), self.assertRaises(subprocess.CalledProcessError):
+            sources.fetch("https://example.invalid", path, digest(b"x"), 1)
+        attempts = [call.args[0] for call in curl.call_args_list]
+        self.assertGreater(len(attempts), 1)
+        self.assertLess(sum(int(cmd[cmd.index("--max-time") + 1]) for cmd in attempts), 5 * 300)
+
+    def test_worker_failure_blocks_descriptors_and_conflicting_sources_never_download(self):
+        files = {"example.tar": {"size": 20, "sha256": "a"*64},
+                 "example.dsc": {"size": 10, "sha256": "b"*64}}
+        record = dict(url="https://example.invalid", files=files)
+        with patch.object(sources, "fetch", side_effect=ValueError("failed transfer")) as fetch:
+            with self.assertRaisesRegex(ValueError, "failed transfer"):
+                sources.collect([record], Path("."))
+            fetch.reset_mock()
+            other = dict(record, files={"example.tar": {"size": 20, "sha256": "c"*64}})
+            with self.assertRaisesRegex(ValueError, "Conflicting"):
+                sources.collect([record, other], Path("."))
+            fetch.assert_not_called()
 
     def test_descriptor_must_match_every_archived_file(self):
         tar = b"data"
@@ -213,6 +322,59 @@ class Inventory(unittest.TestCase):
                          {"libexample\t1+b1\texample\t1", "libexample\t2+b1\texample\t2"})
 
 
+class ReviewArtifacts(unittest.TestCase):
+    def test_only_the_approved_artifacts_can_supply_sealed_files(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        commit = "a"*40
+        review = dict(run="42", sealed=True, commit=commit, images={
+            arch: dict(arch=arch, commit=commit, image="sha256:" + digest(arch.encode()))
+            for arch in ("amd64", "arm64")})
+        archives, artifacts = {}, []
+        for number, name in enumerate(("distribution", "review-amd64", "review-arm64"), 1):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as archive:
+                if name == "distribution":
+                    archive.writestr("review.json", json.dumps(review))
+                    archive.writestr("sources.tar.age", b"sealed")
+                else:
+                    archive.writestr("candidate.tar.age", name)
+            archives[number] = buf.getvalue()
+            artifacts.append(dict(id=number, name=name, digest="sha256:" + digest(archives[number]),
+                                  workflow_run=dict(id=42, head_sha=commit), expired=False))
+
+        def gh(command, stdout, check):
+            stdout.write(archives[int(command[-1].split("/")[-2])])
+
+        def run(folder, **extra):
+            work = root / folder
+            work.mkdir()
+            (work / "run.json").write_text(json.dumps(dict(head_sha=commit)))
+            (work / "artifacts.json").write_text(json.dumps(dict(total_count=3, artifacts=artifacts)))
+            env = dict(REVIEW_RUN="42", RUNNER_TEMP=str(work), GITHUB_REPOSITORY="test/repo",
+                       GITHUB_OUTPUT=str(root / "output"), **extra)
+            with patch.dict(os.environ, env, clear=True):
+                review_artifacts.main()
+            return work / "approved"
+
+        with patch.object(subprocess, "run", side_effect=gh) as fetch:
+            initial = run("before")
+            self.assertEqual(fetch.call_count, 1)
+            self.assertFalse(list(initial.rglob("*.age")))
+            fingerprint = (root / "output").read_text().strip().split("=")[1]
+            with self.assertRaisesRegex(ValueError, "changed"):
+                run("changed", EXPECTED_CANDIDATE=commit, EXPECTED_ARTIFACTS="0"*64)
+            self.assertEqual(fetch.call_count, 1)
+            approved = dict(EXPECTED_CANDIDATE=commit, EXPECTED_ARTIFACTS=fingerprint)
+            after = run("after", **approved)
+            self.assertEqual(len(list(after.rglob("*.age"))), 3)
+            for number in archives:
+                original = archives[number]
+                archives[number] += b"changed"
+                with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                    run(f"bad-{number}", **approved)
+                archives[number] = original
+
+
 class Promotion(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -222,7 +384,7 @@ class Promotion(unittest.TestCase):
         self.path.parent.mkdir(parents=True)
         for tool, code in {
             "git": 'echo "$TAG_SHA"',
-            "curl": 'printf sources > "${!#}"',
+            "curl": '[[ -z ${IDENTITY+x} && -z ${GH_TOKEN+x} ]] || exit 63\nprintf sources > "${!#}"',
             "age": 'cat "${!#}" > "$5"',
             "skopeo": 'printf index',
         }.items():
@@ -233,7 +395,8 @@ class Promotion(unittest.TestCase):
                                           text=True, cwd=ROOT).strip()
         self.env = dict(PATH=f"{self.root}:/usr/bin:/bin", RUNNER_TEMP=tmp.name, GITHUB_REF_TYPE="branch",
                         REVIEW_RUN="1", GITHUB_SHA="a"*40, TAG_SHA="a"*40, GITHUB_REPOSITORY="test/repo",
-                        GITHUB_SERVER_URL="https://example.invalid", IDENTITY="fixture")
+                        GITHUB_SERVER_URL="https://example.invalid", IDENTITY="fixture", GH_TOKEN="fixture")
+        (self.root / f"orca-sources-{version}.tar").write_bytes(b"sources")
         self.review = dict(commit=self.env["GITHUB_SHA"], run="1", sealed=True, version=version,
                            sources_sha256=digest(b"sources"), images={})
         for arch in ("amd64", "arm64"):
@@ -252,6 +415,7 @@ class Promotion(unittest.TestCase):
 
     def test_matching_archive_and_public_source(self):
         self.assertEqual(self.verify(), 0)
+        self.assertEqual((self.root / "sources.tar").read_bytes(), b"sources")
 
     def test_wrong_approval_tag_and_unsealed_run_fail_before_download(self):
         self.assertNotEqual(self.verify("0"*64), 0)

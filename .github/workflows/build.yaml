@@ -113,16 +113,17 @@ jobs:
         if: ${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}
         run: |
           set -euo pipefail
-          docker buildx build ./orca_ade --platform "$PLATFORM" --load -t orca-ade-validate:local
+          # Load directly into this daemon. Only the release exporter needs compressed layers.
+          docker buildx build ./orca_ade --platform "$PLATFORM" \
+            --output type=docker,compression=uncompressed -t orca-ade-validate:local
           docker run --rm -i --network none --platform "$PLATFORM" --entrypoint python3 \
             orca-ade-validate:local -I - --bundles-only < scripts/image_inventory.py
 
       - name: Import the exact OCI candidate and inspect its contents
         if: inputs.prepare_image || steps.pr.outputs.inspect == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq skopeo age
-          bash scripts/prepare_image.sh
+        env:
+          PREPARE_IMAGE: ${{ inputs.prepare_image }}
+        run: bash scripts/prepare_image.sh --install-tools
 
       - name: Image runtime checks
         run: |
@@ -138,46 +139,10 @@ jobs:
           fi
           echo "ORCA_DEFAULT_VERSION=$actual, runtime tools ok"
 
-      - name: Smoke test server install + start inside the image
-        run: docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local /opt/orca-ha/scripts/smoke_serve.sh
-
-      - name: Verify startup without a pairing offer
-        run: docker run --rm --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local /opt/orca-ha/scripts/smoke_serve.sh --no-pairing
-
-      - name: Verify pinned startup, rollback and paired client reconnect
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          run_fixture() {
-            docker run --rm -i --platform "$PLATFORM" "${fixture[@]}" --entrypoint "$1" \
-              orca-ade-validate:local "${@:2}"
-          }
-          fixture=()
-          smoke=/opt/orca-ha/scripts/smoke_serve.sh
-          run_fixture python3 -I - < tests/smoke_pinned.py
-          # Before the catalog catches up, exercise the first self-updating
-          # release only in disposable containers. Never edit the checked-out pins.
-          if [[ "$(jq -r .version orca_ade/orca-checksums.json)" == 1.4.328 ]]; then
-            fixture=(-e ORCA_DEFAULT_VERSION=1.4.329 -v "$PWD/tests/orca-1.4.329.json:/orca-checksums.json:ro")
-            run_fixture python3 -I - < tests/smoke_pinned.py
-            run_fixture bash "$smoke"
-            run_fixture bash "$smoke" --no-pairing
-            run_fixture bash "$smoke" --browser-ci
-            fixture=()
-          fi
-          run_fixture bash "$smoke" --browser-ci
-
-      - name: Reject unreviewed npm install scripts offline
-        run: |
-          docker run --rm -i --network none --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local -s \
-            < scripts/smoke_npm_policy.sh
-
-      - name: Install and verify all agent CLIs on amd64
-        if: matrix.arch == 'amd64'
+      - name: Test startup, pairing, npm policy and supported clients in isolated containers
+        # Keep the original CLI step ceiling. Each container also has its own shorter limit.
         timeout-minutes: 25
-        run: |
-          docker run --rm -i --platform "$PLATFORM" --entrypoint bash orca-ade-validate:local -s \
-            < scripts/smoke_agents.sh
+        run: bash scripts/smoke_image.sh
 
       - name: Seal the tested candidate for offline review
         if: inputs.prepare_image

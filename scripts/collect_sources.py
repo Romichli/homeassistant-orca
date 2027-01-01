@@ -8,8 +8,10 @@ import json
 import lzma
 from pathlib import Path
 import re
+import signal
 import subprocess
 import tempfile
+import time
 
 SUITES = ("bookworm", "bookworm-updates", "bookworm-security")
 KEYRING = "/usr/share/keyrings/debian-archive-keyring.gpg"
@@ -27,11 +29,54 @@ def packages(inventory):
     return result
 
 
-def fetch(url, path, digest=None, size=None):
-    subprocess.run(["curl", "-q", "--proto", "=https", "-fsSL", "--retry", "4",
-                    "--retry-all-errors", "--connect-timeout", "15", "--max-time", "300",
-                    "-o", str(path), url], check=True)
-    if digest and (path.stat().st_size != size or sha256(path) != digest):
+def retry_after(header):
+    value = header.decode("ascii", "replace").strip()
+    if value.isdecimal():
+        return int(value)
+    try:
+        return email.utils.parsedate_to_datetime(value).timestamp() - time.time()
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def fetch(url, path, digest=None, size=None, *, full_timeout=420):
+    if (digest is None) != (size is None):
+        raise ValueError("Provide both size and SHA-256 or neither")
+    # Reconnect early on a slow mirror, then tolerate slower links. Each pair
+    # bounds one attempt in seconds and sets the minimum sustained KiB/s.
+    attempts = ((60, 512), (180, 64), (300, 16), (full_timeout, 16))
+    # One retry budget for HTTP and transfer errors. curl --retry can truncate
+    # partial downloads before we get a chance to resume them.
+    curl = ["curl", "-q", "--proto", "=https", "-fsSL", "--connect-timeout", "15",
+            "--speed-time", "20", "--write-out", "%header{retry-after}"]
+    if size is not None:
+        # Bookworm curl checks Content-Length, which may be absent or apply
+        # only to the remaining range. Cap the entire file at the kernel too.
+        curl = ["prlimit", "--core=0", f"--fsize={size}", "--", *curl, "--max-filesize", str(size)]
+    resume = False
+    for i, (limit, rate) in enumerate(attempts):
+        offset = ["--continue-at", "-"] if resume else []
+        try:
+            subprocess.run([*curl, *offset, "--max-time", str(limit),
+                            "--speed-limit", str(rate * 1024), url, "-o", str(path)],
+                           check=True, stdout=subprocess.PIPE)
+            break
+        except subprocess.CalledProcessError as exc:
+            if i + 1 == len(attempts) or exc.returncode in (23, 63, -signal.SIGXFSZ):
+                raise
+            delay = 2**i
+            retry_http = exc.returncode == 22 and bool(exc.stdout)
+            if retry_http:
+                delay = max(delay, retry_after(exc.stdout))
+                if delay > 120:  # Do not retry earlier than the server permits.
+                    raise
+            # Only reuse a partial, digest-pinned file from this download.
+            # Always leave one full attempt for mirrors without range support.
+            partial = exc.returncode in (18, 28, 52, 56, 92) or (resume and retry_http)
+            resume = (size is not None and partial and i + 2 < len(attempts)
+                      and path.is_file() and 0 < path.stat().st_size < size)
+            time.sleep(delay)
+    if digest is not None and (path.stat().st_size != size or sha256(path) != digest):
         raise ValueError(f"Incorrect size or SHA-256 for {path.name}")
 
 
@@ -140,8 +185,16 @@ def collect(records, out):
         url, attrs = jobs[name]
         fetch(url, out / name, attrs["sha256"], attrs["size"])
 
+    # Start the largest archives first so they overlap the many small files.
+    order = sorted(jobs, key=lambda name: jobs[name][1]["size"], reverse=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(download, sorted(jobs)))
+        done, pending = concurrent.futures.wait(
+            [pool.submit(download, name) for name in order],
+            return_when=concurrent.futures.FIRST_EXCEPTION)
+        for task in pending:
+            task.cancel()
+        for task in done:
+            task.result()
     for record in records:
         files = record["files"]
         dsc, = [name for name in files if name.endswith(".dsc")]
