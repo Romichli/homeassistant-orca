@@ -7,7 +7,8 @@ smoke=/opt/orca-ha/scripts/smoke_serve.sh
 fixture=()
 
 run_fixture() {
-  docker run --rm -i --platform "$PLATFORM" "${fixture[@]}" --entrypoint "$1" "$image" "${@:2}"
+  # Bound each test inside its container so timeout also stops its children.
+  docker run --rm -i --platform "$PLATFORM" "${fixture[@]}" --entrypoint timeout "$image" -k 10s "$@"
 }
 
 # At most two servers and one CLI install share a runner. Balance the longer
@@ -18,22 +19,22 @@ check_image() {
   echo "Starting $check"
   case "$check" in
     pairing)
-      run_fixture bash "$smoke"
+      run_fixture 8m bash "$smoke"
       if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-        run_fixture python3 -I - < tests/smoke_pinned.py
+        run_fixture 10m python3 -I - < tests/smoke_pinned.py
       fi ;;
     no-pairing)
-      run_fixture bash "$smoke" --no-pairing
+      run_fixture 8m bash "$smoke" --no-pairing
       if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-        run_fixture bash "$smoke" --browser-ci
+        run_fixture 8m bash "$smoke" --browser-ci
       fi ;;
-    agents) run_fixture bash -s < scripts/smoke_agents.sh ;;
+    agents) run_fixture 20m bash -s < scripts/smoke_agents.sh ;;
     *) exit 1 ;;
   esac
   echo "Passed $check in ${SECONDS}s"
 }
 
-docker run --rm -i --network none --platform "$PLATFORM" --entrypoint bash "$image" -s \
+docker run --rm -i --network none --platform "$PLATFORM" --entrypoint timeout "$image" -k 10s 2m bash -s \
   < scripts/smoke_npm_policy.sh
 checks=(pairing no-pairing)
 if [[ $PLATFORM == linux/amd64 ]]; then checks+=(agents); fi

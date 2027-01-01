@@ -140,6 +140,7 @@ jobs:
           echo "ORCA_DEFAULT_VERSION=$actual, runtime tools ok"
 
       - name: Test startup, pairing, npm policy and supported clients in isolated containers
+        # Keep the original CLI step ceiling. Each container also has its own shorter limit.
         timeout-minutes: 25
         run: bash scripts/smoke_image.sh
 

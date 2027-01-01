@@ -49,6 +49,44 @@ class Sources(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     sources.fetch("https://example.invalid", file, sha, size)
 
+    def test_partial_integrity_expectations_fail_before_request(self):
+        with patch.object(subprocess, "run") as curl:
+            for sha, size in ((digest(b"good"), None), (None, 4)):
+                with self.subTest(sha=sha, size=size), self.assertRaisesRegex(ValueError, "both"):
+                    sources.fetch("https://example.invalid", Path("unused"), sha, size)
+            curl.assert_not_called()
+
+    def test_retry_after_honors_seconds_and_dates_with_a_finite_wait(self):
+        for header, delay in ((b"10", 10), (b"Thu, 01 Jan 1970 00:00:15 GMT", 15), (b"bad", 1)):
+            failure = subprocess.CalledProcessError(22, "curl", output=header)
+            with self.subTest(header=header), patch("time.sleep") as sleep, patch("time.time", return_value=0), \
+                    patch.object(subprocess, "run", side_effect=[failure, None]) as curl:
+                sources.fetch("https://example.invalid", Path("unused"))
+                self.assertIn("%header{retry-after}", curl.call_args.args[0])
+                sleep.assert_called_once_with(delay)
+        failure = subprocess.CalledProcessError(22, "curl", output=b"9999")
+        with patch("time.sleep") as sleep, patch.object(subprocess, "run", side_effect=failure) as curl:
+            with self.assertRaises(subprocess.CalledProcessError):
+                sources.fetch("https://example.invalid", Path("unused"))
+            sleep.assert_not_called()
+            curl.assert_called_once()
+
+    def test_disk_limit_applies_to_the_complete_file_even_on_resume(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        curl = root / "curl"
+        # Simulate curl accepting too much data without an accurate Content-Length.
+        curl.write_text("""#!/bin/bash
+if [[ $PARTIAL == yes && ! -e ${!#} ]]; then printf go > "${!#}"; exit 18; fi
+if [[ $* == *--continue-at* ]]; then printf 'od!!' >> "${!#}"; else printf 'good!!' > "${!#}"; fi
+""")
+        curl.chmod(0o755)
+        for partial in ("yes", "no"):
+            path = root / partial
+            with patch.dict(os.environ, PATH=f"{root}:/usr/bin:/bin", PARTIAL=partial), patch("time.sleep"):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    sources.fetch("https://example.invalid", path, digest(b"good"), 4)
+                self.assertEqual(path.read_bytes(), b"good")
+
     def test_slow_download_resumes_then_hashes_the_entire_file(self):
         # Reproduce the curl 28 offset in run 52984266388 using a sparse file.
         received, size = 110086228, 138775676
@@ -58,7 +96,7 @@ class Sources(unittest.TestCase):
         expected = sources.sha256(path)
         path.unlink()
 
-        def transfer(command, check):
+        def transfer(command, check, stdout=None):
             self.assertTrue(check)
             self.assertIn("--speed-time", command)
             self.assertIn("--speed-limit", command)
@@ -81,7 +119,7 @@ class Sources(unittest.TestCase):
     def test_range_refusal_restarts_and_unpinned_downloads_never_resume(self):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "file"
 
-        def transfer(command, check):
+        def transfer(command, check, stdout=None):
             if not path.exists():
                 path.write_bytes(b"bad")
                 raise subprocess.CalledProcessError(18, command)

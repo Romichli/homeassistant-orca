@@ -3,7 +3,8 @@
 ## Development
 
 Run the [local checks](AGENTS.md#local-checks) with Python 3, PyYAML, Git,
-Bash, jq, ShellCheck and actionlint. Run `python3 scripts/update_upstream.py --verify`
+Bash, jq, `prlimit` (util-linux), ShellCheck and actionlint.
+Run `python3 scripts/update_upstream.py --verify`
 to check the version pins. Run container smoke tests only in disposable
 containers. See [repository conventions](AGENTS.md) before changing settings.
 
@@ -90,10 +91,14 @@ on `main` or when dispatched manually on `main`. A selector matching the
 catalog requires no build. Publication requires protected production approval.
 Installation in Home Assistant remains a user decision.
 
-Validation and the pre-commit smoke test load disposable Docker images locally
-without compressing new layers. After both native smoke tests pass, preparation
-builds the exact release commit in a fresh job. Only this compressed OCI export
-can be sealed. No image or package cache crosses the job boundary.
+Ordinary validation and the upstream smoke tests load disposable Docker images
+locally without compressing new layers. PRs changing workflows, scripts or the
+release privacy tests use the full compressed OCI export, import and inspection
+on both native runners. PR exports are never sealed or uploaded.
+
+After both upstream smoke tests pass, preparation builds the exact release
+commit in fresh jobs. Only the release OCI exports can be sealed. No image or
+package cache crosses the job boundary.
 
 ### Manual updates and recovery
 
@@ -248,6 +253,8 @@ that all software inside binary layers is safe.
    Up to four downloads run at once, largest first. An interrupted download
    can resume only within the same job with a known size and SHA-256. A mirror
    that refuses ranges gets a fresh request. The complete file must still match.
+   The downloader limits writes to the expected size and makes at most four
+   attempts. It honors `Retry-After` up to two minutes and stops on a longer delay.
 3. Inspect the `review-amd64`, `review-arm64` and `distribution` artifacts.
    **Treat workflow artifacts and summaries as public.** Without a recipient
    the workflow saves only review metadata. The raw images and source tar

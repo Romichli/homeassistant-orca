@@ -174,7 +174,13 @@ case "${!#}" in
   -s|-) check=$(cat) ;;
   *) exit 2 ;;
 esac
-if [[ $check == smoke_npm_policy ]]; then [[ "$*" == *" --network none "* ]]; fi
+case "$check" in
+  smoke_npm_policy) limit=2m; [[ "$*" == *" --network none "* ]] ;;
+  smoke_pinned) limit=10m ;;
+  smoke_agents) limit=20m ;;
+  *) limit=8m ;;
+esac
+[[ "$*" == *" --entrypoint timeout verified-image -k 10s $limit "* ]]
 if [[ "$*" == *" -v "* ]]; then
   [[ "$*" == *" -e ORCA_DEFAULT_VERSION=1.4.329 -v $PWD/tests/orca-1.4.329.json:/orca-checksums.json:ro "* ]]
   check="fixture-$check"
