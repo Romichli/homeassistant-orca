@@ -47,6 +47,75 @@ class Sources(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     sources.fetch("https://example.invalid", file, sha, size)
 
+    def test_slow_download_resumes_then_hashes_the_entire_file(self):
+        # Reproduce the curl 28 offset in run 52984266388 using a sparse file.
+        received, size = 110086228, 138775676
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "large.tar"
+        with path.open("wb") as stream:
+            stream.truncate(size)
+        expected = sources.sha256(path)
+        path.unlink()
+
+        def transfer(command, check):
+            self.assertTrue(check)
+            self.assertIn("--speed-time", command)
+            self.assertIn("--speed-limit", command)
+            if not path.exists():
+                self.assertLess(int(command[command.index("--max-time") + 1]), 300)
+                with path.open("wb") as stream:
+                    stream.truncate(received)
+                raise subprocess.CalledProcessError(28, command)
+            self.assertEqual(command[command.index("--continue-at") + 1], "-")
+            self.assertEqual(path.stat().st_size, received)
+            with path.open("ab") as stream:
+                stream.truncate(size)
+
+        with patch.object(subprocess, "run", side_effect=transfer), patch("time.sleep"):
+            sources.fetch("https://example.invalid", path, expected, size)
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                sources.fetch("https://example.invalid", path, "0"*64, size)
+
+    def test_range_refusal_restarts_and_unpinned_downloads_never_resume(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "file"
+
+        def transfer(command, check):
+            if not path.exists():
+                path.write_bytes(b"bad")
+                raise subprocess.CalledProcessError(18, command)
+            if "--continue-at" in command:
+                raise subprocess.CalledProcessError(33, command)
+            path.write_bytes(b"good")
+
+        for args, count in (((digest(b"good"), 4), 3), ((), 2)):
+            with patch.object(subprocess, "run", side_effect=transfer) as curl, patch("time.sleep"):
+                sources.fetch("https://example.invalid", path, *args)
+                self.assertEqual(curl.call_count, count)
+                self.assertEqual(path.read_bytes(), b"good")
+                path.unlink()
+
+    def test_repeated_stalls_exhaust_a_finite_budget(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "file"
+        with patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(28, "curl")) as curl, \
+                patch("time.sleep"), self.assertRaises(subprocess.CalledProcessError):
+            sources.fetch("https://example.invalid", path, digest(b"x"), 1)
+        attempts = [call.args[0] for call in curl.call_args_list]
+        self.assertGreater(len(attempts), 1)
+        self.assertLess(sum(int(cmd[cmd.index("--max-time") + 1]) for cmd in attempts), 5 * 300)
+
+    def test_worker_failure_blocks_descriptors_and_conflicting_sources_never_download(self):
+        files = {"example.tar": {"size": 20, "sha256": "a"*64},
+                 "example.dsc": {"size": 10, "sha256": "b"*64}}
+        record = dict(url="https://example.invalid", files=files)
+        with patch.object(sources, "fetch", side_effect=ValueError("failed transfer")) as fetch:
+            with self.assertRaisesRegex(ValueError, "failed transfer"):
+                sources.collect([record], Path("."))
+            fetch.reset_mock()
+            other = dict(record, files={"example.tar": {"size": 20, "sha256": "c"*64}})
+            with self.assertRaisesRegex(ValueError, "Conflicting"):
+                sources.collect([record, other], Path("."))
+            fetch.assert_not_called()
+
     def test_descriptor_must_match_every_archived_file(self):
         tar = b"data"
         desc = f"Source: test\nVersion: 1\nChecksums-Sha256:\n {digest(tar)} 4 src.tar\n".encode()

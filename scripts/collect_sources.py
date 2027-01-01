@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 
 SUITES = ("bookworm", "bookworm-updates", "bookworm-security")
 KEYRING = "/usr/share/keyrings/debian-archive-keyring.gpg"
@@ -28,9 +29,29 @@ def packages(inventory):
 
 
 def fetch(url, path, digest=None, size=None):
-    subprocess.run(["curl", "-q", "--proto", "=https", "-fsSL", "--retry", "4",
-                    "--retry-all-errors", "--connect-timeout", "15", "--max-time", "300",
-                    "-o", str(path), url], check=True)
+    # Reconnect early on a slow mirror, then tolerate slower links. Each pair
+    # bounds one attempt in seconds and sets the minimum sustained KiB/s.
+    attempts = ((60, 512), (180, 64), (300, 16), (420, 16))
+    curl = ["curl", "-q", "--proto", "=https", "-fsSL", "--connect-timeout", "15",
+            "--speed-time", "20", "-o", str(path)]
+    if size is not None:
+        curl.extend(["--max-filesize", str(size)])
+    resume = []
+    for i, (limit, rate) in enumerate(attempts):
+        try:
+            subprocess.run([*curl, *resume, "--max-time", str(limit),
+                            "--speed-limit", str(rate * 1024), url], check=True)
+            break
+        except subprocess.CalledProcessError as exc:
+            if i + 1 == len(attempts) or exc.returncode == 63:  # Exceeds signed size.
+                raise
+            # Only reuse a partial, digest-pinned file from this download.
+            # Always leave one full attempt for mirrors without range support.
+            resume = []
+            if (digest and i + 2 < len(attempts) and exc.returncode in (18, 28, 52, 56, 92)
+                    and path.is_file() and 0 < path.stat().st_size < size):
+                resume = ["--continue-at", "-"]
+            time.sleep(2**i)
     if digest and (path.stat().st_size != size or sha256(path) != digest):
         raise ValueError(f"Incorrect size or SHA-256 for {path.name}")
 
@@ -140,8 +161,16 @@ def collect(records, out):
         url, attrs = jobs[name]
         fetch(url, out / name, attrs["sha256"], attrs["size"])
 
+    # Start the largest archives first so they overlap the many small files.
+    order = sorted(jobs, key=lambda name: jobs[name][1]["size"], reverse=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(download, sorted(jobs)))
+        done, pending = concurrent.futures.wait(
+            [pool.submit(download, name) for name in order],
+            return_when=concurrent.futures.FIRST_EXCEPTION)
+        for task in pending:
+            task.cancel()
+        for task in done:
+            task.result()
     for record in records:
         files = record["files"]
         dsc, = [name for name in files if name.endswith(".dsc")]
