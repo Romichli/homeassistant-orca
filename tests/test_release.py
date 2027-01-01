@@ -438,6 +438,68 @@ printf %s "$4" > "${dir#dir:}/manifest.json"
         self.approve()
         self.assertNotEqual(pull(digest), 0)
 
+    def test_publication_joins_both_copies_before_index_and_both_pulls_before_latest(self):
+        steps = yaml.safe_load((WORKFLOWS / "publish-image.yaml").read_text())["jobs"]["publish"]["steps"]
+        copy, = [step["run"] for step in steps if "skopeo copy --all" in step.get("run", "")]
+        self.git("tag", "v" + self.env["VER"])
+        manifests = []
+        for arch, image in self.review["images"].items():
+            for key in ("index", "attestation", "image"):
+                name = arch if key == "image" else arch + key
+                image[key] = "sha256:" + hashlib.sha256(name.encode()).hexdigest()
+            manifests.extend([{"platform": {"os": "linux", "architecture": arch}, "digest": image["image"]},
+                              {"platform": {"os": "unknown"}, "digest": image["attestation"]}])
+        self.approve()
+        (self.root / "registry").write_text(json.dumps({"manifests": manifests}))
+        tool = self.root / "skopeo"
+        tool.write_text("""#!/bin/bash
+set -eu
+case "$1" in
+  inspect) cat registry; exit ;;
+  copy)
+    phase=push
+    [[ $2 == --all && $3 == --preserve-digests ]]
+    arch=${4##*/}
+    arch=${arch%.tar}
+    [[ $5 == "docker://ghcr.io/fixture/homeassistant-orca:$arch-$VER" ]] ;;
+  --override-os)
+    phase=pull
+    arch=$4
+    [[ "$*" == *"--src-no-creds "* ]]
+    dir=${!#}
+    mkdir "${dir#dir:}"
+    printf %s "$arch" > "${dir#dir:}/manifest.json" ;;
+  *) exit 1 ;;
+esac
+touch "$phase-$arch"
+# Neither transfer can finish unless its sibling was also started.
+for _ in {1..100}; do
+  if [[ -e $phase-amd64 && -e $phase-arm64 ]]; then
+    [[ $FAIL != "$phase-$arch" ]]
+    exit
+  fi
+  sleep 0.02
+done
+exit 2
+""")
+        tool.chmod(0o755)
+        for failure in ("", "push-amd64", "push-arm64", "pull-amd64", "pull-arm64"):
+            with self.subTest(failure=failure):
+                calls = self.root / "image-calls"
+                calls.write_text("")
+                for phase in ("push", "pull"):
+                    for arch in self.review["images"]:
+                        (self.root / f"{phase}-{arch}").unlink(missing_ok=True)
+                result = subprocess.run(["bash", "-c", copy], cwd=self.root, timeout=10,
+                                        env=dict(self.env, TMPDIR=str(self.root), FAIL=failure),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                published = calls.read_text()
+                self.assertEqual(":latest" in published, not failure)
+                self.assertEqual(":" + self.env["VER"] in published, not failure.startswith("push"))
+                for image in self.review["images"].values():
+                    self.assertEqual("@" + image["index"] in published, not failure.startswith("push"))
+
     def test_manual_promotion_targets_the_checked_index_by_digest(self):
         digest = "sha256:" + "a" * 64
         self.git("tag", "v" + self.env["VER"])

@@ -106,15 +106,20 @@ jobs:
       - name: Copy without rebuilding and assemble the verified manifests
         run: |
           set -euo pipefail
+          source scripts/parallel.sh
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/homeassistant-orca"
           review="$RUNNER_TEMP/approved/distribution/review.json"
           version="$(jq -er .version "$review")"
+          copy_image() {
+            local arch="$1"
+            skopeo copy --all --preserve-digests "oci-archive:$RUNNER_TEMP/$arch.tar" "docker://$image:$arch-$version"
+          }
           refs=()
           for arch in amd64 arm64; do
             digest="$(jq -er --arg arch "$arch" '.images[$arch].index' "$review")"
-            skopeo copy --all --preserve-digests "oci-archive:$RUNNER_TEMP/$arch.tar" "docker://$image:$arch-$version"
             refs+=("$image@$digest")
           done
+          run_parallel copy_image amd64 arm64
           docker buildx imagetools create -t "$image:$version" "${refs[@]}"
           skopeo inspect --raw "docker://$image:$version" > "$RUNNER_TEMP/index.json"
           jq -e --slurpfile approved "$review" '
