@@ -1,4 +1,5 @@
 """Bind approval to immutable GitHub artifacts without extracting arbitrary paths."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -57,10 +58,19 @@ def main():
     if publish and fingerprint != os.environ["EXPECTED_ARTIFACTS"]:
         raise ValueError("Artifacts changed while waiting for approval")
     base = tmp / "approved"
-    names = ["review.json"]
+    members = {"distribution": ["review.json"]}
     if publish:
-        names.append("sources.tar.age")
-    download(repo, base / "distribution", *files["distribution"], names)
+        # The approved IDs and digests above fix all three downloads. Only
+        # two ZIPs can be in flight, each in a separate directory.
+        members["distribution"].append("sources.tar.age")
+        for arch in ("amd64", "arm64"):
+            members["review-" + arch] = ["candidate.tar.age"]
+
+    def retrieve(name):
+        download(repo, base / name, *files[name], members[name])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(retrieve, members))
     review = json.loads((base / "distribution/review.json").read_text())
     if (review["sealed"] is not True or review["run"] != run
             or set(review["images"]) != {"amd64", "arm64"}):
@@ -69,9 +79,6 @@ def main():
         if (image["arch"] != arch or image["commit"] != review["commit"]
                 or not re.fullmatch(r"sha256:[0-9a-f]{64}", image["image"])):
             raise ValueError("Invalid image report")
-        if publish:
-            key = "review-" + arch
-            download(repo, base / key, *files[key], ["candidate.tar.age"])
     if not publish:
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             print(f"artifacts={fingerprint}", file=out)

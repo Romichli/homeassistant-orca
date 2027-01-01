@@ -2,14 +2,16 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
-from scripts import collect_sources as sources, image_inventory, review_oci
+from scripts import collect_sources as sources, image_inventory, review_artifacts, review_oci
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -282,6 +284,59 @@ class Inventory(unittest.TestCase):
                          {"libexample\t1+b1\texample\t1", "libexample\t2+b1\texample\t2"})
 
 
+class ReviewArtifacts(unittest.TestCase):
+    def test_only_the_approved_artifacts_can_supply_sealed_files(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        commit = "a"*40
+        review = dict(run="42", sealed=True, commit=commit, images={
+            arch: dict(arch=arch, commit=commit, image="sha256:" + digest(arch.encode()))
+            for arch in ("amd64", "arm64")})
+        archives, artifacts = {}, []
+        for number, name in enumerate(("distribution", "review-amd64", "review-arm64"), 1):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as archive:
+                if name == "distribution":
+                    archive.writestr("review.json", json.dumps(review))
+                    archive.writestr("sources.tar.age", b"sealed")
+                else:
+                    archive.writestr("candidate.tar.age", name)
+            archives[number] = buf.getvalue()
+            artifacts.append(dict(id=number, name=name, digest="sha256:" + digest(archives[number]),
+                                  workflow_run=dict(id=42, head_sha=commit), expired=False))
+
+        def gh(command, stdout, check):
+            stdout.write(archives[int(command[-1].split("/")[-2])])
+
+        def run(folder, **extra):
+            work = root / folder
+            work.mkdir()
+            (work / "run.json").write_text(json.dumps(dict(head_sha=commit)))
+            (work / "artifacts.json").write_text(json.dumps(dict(total_count=3, artifacts=artifacts)))
+            env = dict(REVIEW_RUN="42", RUNNER_TEMP=str(work), GITHUB_REPOSITORY="test/repo",
+                       GITHUB_OUTPUT=str(root / "output"), **extra)
+            with patch.dict(os.environ, env, clear=True):
+                review_artifacts.main()
+            return work / "approved"
+
+        with patch.object(subprocess, "run", side_effect=gh) as fetch:
+            initial = run("before")
+            self.assertEqual(fetch.call_count, 1)
+            self.assertFalse(list(initial.rglob("*.age")))
+            fingerprint = (root / "output").read_text().strip().split("=")[1]
+            with self.assertRaisesRegex(ValueError, "changed"):
+                run("changed", EXPECTED_CANDIDATE=commit, EXPECTED_ARTIFACTS="0"*64)
+            self.assertEqual(fetch.call_count, 1)
+            approved = dict(EXPECTED_CANDIDATE=commit, EXPECTED_ARTIFACTS=fingerprint)
+            after = run("after", **approved)
+            self.assertEqual(len(list(after.rglob("*.age"))), 3)
+            for number in archives:
+                original = archives[number]
+                archives[number] += b"changed"
+                with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                    run(f"bad-{number}", **approved)
+                archives[number] = original
+
+
 class Promotion(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -291,7 +346,7 @@ class Promotion(unittest.TestCase):
         self.path.parent.mkdir(parents=True)
         for tool, code in {
             "git": 'echo "$TAG_SHA"',
-            "curl": 'printf sources > "${!#}"',
+            "curl": '[[ -z ${IDENTITY+x} && -z ${GH_TOKEN+x} ]] || exit 63\nprintf sources > "${!#}"',
             "age": 'cat "${!#}" > "$5"',
             "skopeo": 'printf index',
         }.items():
@@ -302,7 +357,8 @@ class Promotion(unittest.TestCase):
                                           text=True, cwd=ROOT).strip()
         self.env = dict(PATH=f"{self.root}:/usr/bin:/bin", RUNNER_TEMP=tmp.name, GITHUB_REF_TYPE="branch",
                         REVIEW_RUN="1", GITHUB_SHA="a"*40, TAG_SHA="a"*40, GITHUB_REPOSITORY="test/repo",
-                        GITHUB_SERVER_URL="https://example.invalid", IDENTITY="fixture")
+                        GITHUB_SERVER_URL="https://example.invalid", IDENTITY="fixture", GH_TOKEN="fixture")
+        (self.root / f"orca-sources-{version}.tar").write_bytes(b"sources")
         self.review = dict(commit=self.env["GITHUB_SHA"], run="1", sealed=True, version=version,
                            sources_sha256=digest(b"sources"), images={})
         for arch in ("amd64", "arm64"):
@@ -321,6 +377,7 @@ class Promotion(unittest.TestCase):
 
     def test_matching_archive_and_public_source(self):
         self.assertEqual(self.verify(), 0)
+        self.assertEqual((self.root / "sources.tar").read_bytes(), b"sources")
 
     def test_wrong_approval_tag_and_unsealed_run_fail_before_download(self):
         self.assertNotEqual(self.verify("0"*64), 0)

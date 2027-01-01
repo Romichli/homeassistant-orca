@@ -28,19 +28,19 @@ def packages(inventory):
     return result
 
 
-def fetch(url, path, digest=None, size=None):
+def fetch(url, path, digest=None, size=None, *, full_timeout=420):
     # Reconnect early on a slow mirror, then tolerate slower links. Each pair
     # bounds one attempt in seconds and sets the minimum sustained KiB/s.
-    attempts = ((60, 512), (180, 64), (300, 16), (420, 16))
+    attempts = ((60, 512), (180, 64), (300, 16), (full_timeout, 16))
     curl = ["curl", "-q", "--proto", "=https", "-fsSL", "--connect-timeout", "15",
-            "--speed-time", "20", "-o", str(path)]
+            "--speed-time", "20"]
     if size is not None:
         curl.extend(["--max-filesize", str(size)])
     resume = []
     for i, (limit, rate) in enumerate(attempts):
         try:
             subprocess.run([*curl, *resume, "--max-time", str(limit),
-                            "--speed-limit", str(rate * 1024), url], check=True)
+                            "--speed-limit", str(rate * 1024), url, "-o", str(path)], check=True)
             break
         except subprocess.CalledProcessError as exc:
             if i + 1 == len(attempts) or exc.returncode == 63:  # Exceeds signed size.
@@ -52,7 +52,7 @@ def fetch(url, path, digest=None, size=None):
                     and path.is_file() and 0 < path.stat().st_size < size):
                 resume = ["--continue-at", "-"]
             time.sleep(2**i)
-    if digest and (path.stat().st_size != size or sha256(path) != digest):
+    if digest is not None and (path.stat().st_size != size or sha256(path) != digest):
         raise ValueError(f"Incorrect size or SHA-256 for {path.name}")
 
 

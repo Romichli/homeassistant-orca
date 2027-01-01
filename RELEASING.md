@@ -90,6 +90,11 @@ on `main` or when dispatched manually on `main`. A selector matching the
 catalog requires no build. Publication requires protected production approval.
 Installation in Home Assistant remains a user decision.
 
+Validation and the pre-commit smoke test load disposable Docker images locally
+without compressing new layers. After both native smoke tests pass, preparation
+builds the exact release commit in a fresh job. Only this compressed OCI export
+can be sealed. No image or package cache crosses the job boundary.
+
 ### Manual updates and recovery
 
 Check for an existing selector PR or pending release before intervening.
@@ -240,6 +245,9 @@ that all software inside binary layers is safe.
    both inventories, SBOMs and this project's build materials. If a version
    disappears from the mirrors, stop and review the base image or a signed
    archive snapshot. Never substitute a different version.
+   Up to four downloads run at once, largest first. An interrupted download
+   can resume only within the same job with a known size and SHA-256. A mirror
+   that refuses ranges gets a fresh request. The complete file must still match.
 3. Inspect the `review-amd64`, `review-arm64` and `distribution` artifacts.
    **Treat workflow artifacts and summaries as public.** Without a recipient
    the workflow saves only review metadata. The raw images and source tar
@@ -304,8 +312,9 @@ These approval steps apply to all current releases.
    the matching archive and download instructions. Preserve those assets.
    Temporary workflow artifacts cannot provide durable source access.
 4. The registry job checks the anonymous source download and both approved
-   OCI archives before login. It copies them without rebuilding, verifies
-   the index and pulls both images anonymously. Only then can it promote
+   OCI archives before login. It copies the two archives in parallel without
+   rebuilding. Both copies must succeed before creating the index. It verifies
+   the index and pulls both images anonymously in parallel. Only then can it promote
    `latest` for the highest release tag. The final step fast-forwards `main`
    and marks the release stable. It then checks the remote `main` and release
    tag against the approved commit and deletes only the matching remote
@@ -318,9 +327,12 @@ These approval steps apply to all current releases.
 
 ## Checks and retries
 
-Both architectures run linted builds, startup with and without pairing and
-npm script policy checks. The amd64 runner also
+After inventory checks, [the smoke tests](scripts/smoke_image.sh) run the
+offline npm policy check and start the same image with and without pairing
+in separate disposable containers. PRs also exercise pinned startup, rollback,
+client reconnection and browser installation. The amd64 runner concurrently
 [installs and verifies each supported agent CLI](scripts/smoke_agents.sh).
+All groups must pass before sealing. Check the named group timings in the job log.
 Failures open or update an issue. Review the failing job before retrying.
 
 - If preparation fails, check the candidate branch, upstream files and signed
