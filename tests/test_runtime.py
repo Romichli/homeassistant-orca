@@ -344,6 +344,16 @@ sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.ar
         self.stage_upgrade('echo "Orca server ready"; exec sleep 30')
         self.assertIn("fallback", self.launch(timeout=1.5))
 
+    def test_open_port_without_readiness_keeps_candidate_output_private(self):
+        self.stage_upgrade('echo private-output; exec sleep 30')
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            sock.listen()
+            output = self.launch(sock.getsockname()[1], timeout=1.5)
+        self.assertIn("fallback", output)
+        self.assertNotIn("private-output", output)
+        self.assertNotIn("upgrade confirmed", output)
+
     def test_corrupt_runtime_is_not_executed_on_start_or_rollback(self):
         self.stage_upgrade("echo unexpected")
         node, = self.target.glob("runtimes/*/bin/node")
@@ -387,6 +397,20 @@ sys.exit(start(sys.argv[2], int(sys.argv[3]), sys.argv[5:], timeout=float(sys.ar
         self.install("1.0.1", success=False)
         self.assertEqual((self.target / ".orca-server-version").read_text().strip(), "1.0.2")
 
+    def test_confirmed_exit_propagates_without_rollback(self):
+        self.stage_upgrade('echo "Orca server ready"; sleep 2; exit 17')
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            sock.listen()
+            result = subprocess.run(
+                ["python3", APP / "scripts/start_orca.py", self.target, str(sock.getsockname()[1])],
+                cwd=self.root, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, timeout=10)
+        self.assertEqual(result.returncode, 17)
+        self.assertIn("upgrade confirmed", result.stdout)
+        self.assertNotIn("fallback", result.stdout)
+        self.assertFalse((self.root / "server.previous").exists())
+
     def test_upgrade_waits_for_real_readiness_and_preserves_output(self):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -396,7 +420,9 @@ import socket, sys, time
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", int(sys.argv[1])))
     sock.listen()
-    print("Orca server ready")
+    print("Orca server ", end="")
+    time.sleep(0.1)
+    print("ready")
     sock.accept()[0].close()
     time.sleep(1.5)
     print("still running")
