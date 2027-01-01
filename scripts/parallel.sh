@@ -10,7 +10,11 @@ run_parallel() {
     pids+=("$!")
   done
   for pid in "${pids[@]}"; do
-    wait "$pid" || status=1
+    if ! wait "$pid"; then
+      echo "$worker failed for $1" >&2
+      status=1
+    fi
+    shift
   done
   return "$status"
 }

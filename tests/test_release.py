@@ -26,7 +26,8 @@ class ReleaseWorkflows(unittest.TestCase):
                 self.assertIn("--bundles-only < scripts/image_inventory.py", plain["run"])
                 commands = "\n".join(step.get("run", "") for step in steps)
                 gate = commands.index("--bundles-only < scripts/image_inventory.py")
-                self.assertLess(gate, commands.index("smoke_serve.sh"))
+                smoke = "smoke_serve.sh" if workflow == "auto-update" else "bash scripts/smoke_image.sh"
+                self.assertLess(gate, commands.index(smoke))
                 self.assertIn("--network none", plain["run"].split("--bundles-only")[0])
 
     def test_pr_stages_the_target_before_either_build_without_uploading(self):
@@ -45,7 +46,7 @@ class ReleaseWorkflows(unittest.TestCase):
         inspect, = [s for s in steps if "bash scripts/prepare_image.sh" in s.get("run", "")]
         self.assertEqual(plain["if"], "${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}")
         self.assertEqual(inspect["if"], "inputs.prepare_image || steps.pr.outputs.inspect == 'true'")
-        smoke = next(i for i, step in enumerate(steps) if "smoke_serve.sh" in step.get("run", ""))
+        smoke = next(i for i, step in enumerate(steps) if "bash scripts/smoke_image.sh" in step.get("run", ""))
         for build in (plain, inspect):
             self.assertLess(steps.index(stage), steps.index(build))
             self.assertLess(steps.index(build), smoke)
@@ -89,7 +90,7 @@ class ReleaseWorkflows(unittest.TestCase):
         checks = yaml.safe_load((WORKFLOWS / "build.yaml").read_text())["jobs"]
         for job, required in (
             ("lint", ("unittest discover -s tests", "shellcheck -S", "actionlint -color")),
-            ("build", ("smoke_npm_policy.sh", "smoke_agents.sh")),
+            ("build", ("bash scripts/smoke_image.sh",)),
         ):
             steps = checks[job]["steps"]
             self.assertEqual(steps[0]["with"]["ref"], "${{ inputs.ref }}")
@@ -149,6 +150,66 @@ class ReleaseWorkflows(unittest.TestCase):
                  "verify_distribution.sh", "docker/login-action", "skopeo copy --all --preserve-digests",
                  "check_public_image.sh", "promote_latest.sh", "activate_release.sh"]
         self.assertEqual(sorted(order, key=steps.index), order)
+
+
+class SmokeContainers(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for folder in ("scripts", "tests", "orca_ade"):
+            (self.root / folder).mkdir()
+        for script in ("smoke_image.sh", "parallel.sh"):
+            shutil.copy(ROOT / "scripts" / script, self.root / "scripts")
+        for script in ("scripts/smoke_agents.sh", "scripts/smoke_npm_policy.sh", "tests/smoke_pinned.py"):
+            (self.root / script).write_text(Path(script).stem)
+        docker = self.root / "docker"
+        docker.write_text("""#!/bin/bash
+set -eu
+if [[ $1 == image ]]; then echo verified-image; exit; fi
+[[ "$*" == "run --rm "*"--platform $PLATFORM "*" verified-image "* ]]
+case "${!#}" in
+  */smoke_serve.sh) check=pairing ;;
+  --no-pairing|--browser-ci) check=${!#} ;;
+  -s|-) check=$(cat) ;;
+  *) exit 2 ;;
+esac
+if [[ $check == smoke_npm_policy ]]; then [[ "$*" == *" --network none "* ]]; fi
+if [[ "$*" == *" -v "* ]]; then
+  [[ "$*" == *" -e ORCA_DEFAULT_VERSION=1.4.329 -v $PWD/tests/orca-1.4.329.json:/orca-checksums.json:ro "* ]]
+  check="fixture-$check"
+fi
+echo "$check" >> calls
+[[ $check != "$FAIL" ]]
+""")
+        docker.chmod(0o755)
+
+    def smoke(self, arch, event, failure="", version="1.4.329"):
+        (self.root / "orca_ade/orca-checksums.json").write_text(json.dumps({"version": version}))
+        calls = self.root / "calls"
+        calls.write_text("")
+        env = dict(PATH=f"{self.root}:/usr/bin:/bin", PLATFORM=f"linux/{arch}", GITHUB_EVENT_NAME=event,
+                   FAIL=failure)
+        result = subprocess.run(["bash", "scripts/smoke_image.sh"], cwd=self.root, env=env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode == 0, not failure, result.stderr)
+        return calls.read_text().splitlines()
+
+    def test_native_coverage_in_fresh_containers(self):
+        for arch in ("amd64", "arm64"):
+            checks = ["pairing", "--no-pairing", "smoke_npm_policy"]
+            if arch == "amd64":
+                checks.append("smoke_agents")
+            self.assertCountEqual(self.smoke(arch, "push"), checks)
+            self.assertCountEqual(self.smoke(arch, "workflow_dispatch"), checks)
+            checks.extend(["smoke_pinned", "--browser-ci"])
+            self.assertCountEqual(self.smoke(arch, "pull_request"), checks)
+            fixture = ["fixture-" + c for c in ("pairing", "--no-pairing", "smoke_pinned", "--browser-ci")]
+            self.assertCountEqual(self.smoke(arch, "pull_request", version="1.4.328"), checks + fixture)
+
+    def test_each_failed_check_fails_the_whole_step(self):
+        for failure in ("pairing", "--no-pairing", "smoke_npm_policy", "smoke_agents",
+                        "smoke_pinned", "--browser-ci", "fixture-pairing"):
+            with self.subTest(failure=failure):
+                self.assertIn(failure, self.smoke("amd64", "pull_request", failure, "1.4.328"))
 
 
 class Publish(unittest.TestCase):
