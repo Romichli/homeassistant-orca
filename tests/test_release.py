@@ -22,7 +22,7 @@ class ReleaseWorkflows(unittest.TestCase):
                 self.assertIn("matrix.arch == 'arm64' && 'ubuntu-24.04-arm'", spec["runs-on"])
                 self.assertNotIn("setup-qemu-action", str(spec["steps"]))
                 steps = spec["steps"]
-                plain, = [s for s in steps if "--load" in s.get("run", "")]
+                plain, = [s for s in steps if "--output type=docker,compression=uncompressed" in s.get("run", "")]
                 self.assertIn("--bundles-only < scripts/image_inventory.py", plain["run"])
                 commands = "\n".join(step.get("run", "") for step in steps)
                 gate = commands.index("--bundles-only < scripts/image_inventory.py")
@@ -46,6 +46,8 @@ class ReleaseWorkflows(unittest.TestCase):
         inspect, = [s for s in steps if "bash scripts/prepare_image.sh" in s.get("run", "")]
         self.assertEqual(plain["if"], "${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}")
         self.assertEqual(inspect["if"], "inputs.prepare_image || steps.pr.outputs.inspect == 'true'")
+        self.assertEqual(inspect["env"]["PREPARE_IMAGE"], "${{ inputs.prepare_image }}")
+        self.assertIn("--install-tools", inspect["run"])
         smoke = next(i for i, step in enumerate(steps) if "bash scripts/smoke_image.sh" in step.get("run", ""))
         for build in (plain, inspect):
             self.assertLess(steps.index(stage), steps.index(build))
@@ -210,6 +212,37 @@ echo "$check" >> calls
                         "smoke_pinned", "--browser-ci", "fixture-pairing"):
             with self.subTest(failure=failure):
                 self.assertIn(failure, self.smoke("amd64", "pull_request", failure, "1.4.328"))
+
+    def test_export_and_tool_installation_must_both_succeed_before_inspection(self):
+        for tool, body in {
+            "git": "echo candidate",
+            "sudo": 'echo "$*" >> tools\n[[ $2 != "$FAIL" ]]',
+            "docker": '[[ $1 == buildx && $FAIL != export ]]',
+            "python3": """if [[ $1 == scripts/update_upstream.py ]]; then echo 1.2.3-1; exit; fi
+[[ $2 == scripts.check_release_privacy && $3 == image ]]
+touch "$RUNNER_TEMP/inspected"
+exit 42""",
+        }.items():
+            path = self.root / tool
+            path.write_text("#!/bin/bash\nset -eu\n" + body + "\n")
+            path.chmod(0o755)
+        shutil.copy(ROOT / "scripts/prepare_image.sh", self.root / "scripts")
+        for failure, seal in (("update", "true"), ("install", "true"), ("export", "false"),
+                              ("", "true"), ("", "false")):
+            with self.subTest(failure=failure, seal=seal):
+                work = self.root / f"{failure}-{seal}"
+                work.mkdir()
+                env = dict(PATH=f"{self.root}:/usr/bin:/bin", RUNNER_TEMP=str(work), PLATFORM="linux/amd64",
+                           PREPARE_IMAGE=seal, GITHUB_REF_TYPE="branch", GITHUB_SERVER_URL="https://example.invalid",
+                           GITHUB_REPOSITORY="test/repo", FAIL=failure)
+                result = subprocess.run(["bash", "scripts/prepare_image.sh", "--install-tools"],
+                                        env=env, cwd=self.root, timeout=10, capture_output=True)
+                self.assertEqual((work / "inspected").exists(), not failure)
+                self.assertEqual(result.returncode, 1 if failure else 42)
+                if not failure:
+                    install = (self.root / "tools").read_text().splitlines()[-1].split()
+                    self.assertIn("skopeo", install)
+                    self.assertEqual("age" in install, seal == "true")
 
 
 class Publish(unittest.TestCase):

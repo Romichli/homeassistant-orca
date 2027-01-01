@@ -113,16 +113,17 @@ jobs:
         if: ${{ !inputs.prepare_image && steps.pr.outputs.inspect != 'true' }}
         run: |
           set -euo pipefail
-          docker buildx build ./orca_ade --platform "$PLATFORM" --load -t orca-ade-validate:local
+          # Load directly into this daemon. Only the release exporter needs compressed layers.
+          docker buildx build ./orca_ade --platform "$PLATFORM" \
+            --output type=docker,compression=uncompressed -t orca-ade-validate:local
           docker run --rm -i --network none --platform "$PLATFORM" --entrypoint python3 \
             orca-ade-validate:local -I - --bundles-only < scripts/image_inventory.py
 
       - name: Import the exact OCI candidate and inspect its contents
         if: inputs.prepare_image || steps.pr.outputs.inspect == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq skopeo age
-          bash scripts/prepare_image.sh
+        env:
+          PREPARE_IMAGE: ${{ inputs.prepare_image }}
+        run: bash scripts/prepare_image.sh --install-tools
 
       - name: Image runtime checks
         run: |

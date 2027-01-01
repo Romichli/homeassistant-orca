@@ -39,7 +39,8 @@ def layer_packages(archive, layers):
         if not re.fullmatch("sha256:[a-f0-9]{64}", digest):
             raise ValueError("Invalid layer digest")
         blob = "blobs/sha256/" + digest[7:]
-        with archive.extractfile(blob) as stream, tarfile.open(fileobj=stream, mode="r|*") as layer:
+        # OCI blobs are seekable. Use tarfile's buffered decompressor for large package layers.
+        with archive.extractfile(blob) as stream, tarfile.open(fileobj=stream, mode="r:*") as layer:
             for entry in layer:
                 if entry.name.removeprefix("./") != "var/lib/dpkg/status" or not entry.isfile():
                     continue
