@@ -214,11 +214,17 @@ def verify_run(run, sha, number, *, event="schedule", lookup=None):
     expected = {"check", "smoke (amd64)", "smoke (arm64)", "Prepare release commit", "review"}
     expected.update("Build and test the release commit / " + name for name in
                     ("lint", "build (amd64)", "build (arm64)", "sources"))
+    verify_jobs(jobs, sha, number, expected, "Report update failure")
+
+
+def verify_jobs(jobs, sha, number, expected, skipped):
+    """Require each success exactly once and only the specified skipped job."""
+    expected = set(expected)
     require(jobs["total_count"] == len(jobs["jobs"]) == len(expected) + 1, "Incomplete preparation.")
     for job in jobs["jobs"]:
         require(job["head_sha"] == sha and job["run_id"] == number and job["run_attempt"] == 1
                 and ((job["name"] in expected and job["conclusion"] == "success")
-                     or (job["name"] == "Report update failure" and job["conclusion"] == "skipped")),
+                     or (job["name"] == skipped and job["conclusion"] == "skipped")),
                 "Missing or unexpected build result.")
         expected.discard(job["name"])
     require(not expected, "Missing release checks.")

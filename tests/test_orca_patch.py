@@ -260,7 +260,7 @@ class PatchPreview(PatchFixture):
                                referenced_workflows=[dict(sha=tested, ref="refs/pull/12/merge",
                                                           path=f"{policy.REPO}/.github/workflows/build.yaml@{tested}")])
         self.tested = dict(sha=tested, tree=dict(sha=preview.tree(merged)), parents=[dict(sha=base), dict(sha=head)])
-        self.pr_jobs = [dict(name="build / "+job, run_id=43, run_attempt=1, head_sha=head,
+        self.pr_jobs = [dict(name="build / "+job, run_id=43, run_attempt=1, head_sha=head, status="completed",
                              conclusion="skipped" if job == "sources" else "success")
                         for job in ("lint", "build (amd64)", "build (arm64)", "sources")]
         self.run.update(repository=repo, event="push", head_sha=merged)
@@ -271,8 +271,16 @@ class PatchPreview(PatchFixture):
         self.artifacts = [dict(id=i, name=name, digest="sha256:"+"a"*64, expired=False, workflow_run=origin)
                           for i, name in enumerate(("distribution", "review-amd64", "review-arm64"), 1)]
         self.main = dict(sha=merged)
+        self.push = dict(self.validation, id=44, event="push", head_sha=merged, head_branch="main",
+                         referenced_workflows=self.run["referenced_workflows"])
+        self.push_runs = dict(total_count=2, workflow_runs=[self.push, self.run])
+        self.push_jobs = [dict(job, run_id=44, head_sha=merged) for job in self.pr_jobs]
+        self.tag_query = policy.API+"/git/matching-refs/tags/"+self.tag+"-1"
         self.responses.update({policy.API+"/"+key: value for key, value in {
             "git/ref/heads/main": dict(object=self.main),
+            "git/matching-refs/tags/"+self.tag+"-1": [],
+            "actions/runs?event=push&head_sha="+merged: self.push_runs,
+            "actions/runs/44/attempts/1/jobs?per_page=100": dict(total_count=4, jobs=self.push_jobs),
             f"git/ref/heads/orca-ci/{self.version}-1/42-1": dict(object=dict(sha=child)),
             "commits/"+merged+"/pulls": [self.pr],
             "git/commits/"+tested: self.tested,
@@ -288,10 +296,12 @@ class PatchPreview(PatchFixture):
 
     def test_synthetic_327_to_328_fast_forward_and_replay(self):
         self.prepare()
-        self.publish_fixture(self.new)
         self.pr.update(user=dict(type="User"), author_association="MEMBER")
         with patch.dict(os.environ, GITHUB_OUTPUT="out"), redirect_stdout(StringIO()) as output:
             self.assertEqual(self.result()[0], "ELIGIBLE")
+            self.publish_fixture(self.new)
+            self.responses[self.tag_query] = [dict(ref="refs/tags/"+self.tag+"-1", object=dict(sha=self.new["commit"]))]
+            self.assertEqual(self.result()[0], "BLOCK")
             self.assertEqual(self.result(replay=True)[0], "ELIGIBLE")
         with patch.dict(self.new, sources_sha256="9"*64):
             self.assertEqual(self.result(replay=True)[0], "BLOCK")
@@ -299,6 +309,39 @@ class PatchPreview(PatchFixture):
         self.assertEqual(output.getvalue(), "")
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
         self.assertEqual(self.git("diff", "HEAD"), "")
+
+    def test_main_validation_is_separate_even_on_fast_forward(self):
+        self.prepare()
+        self.assertEqual(self.push["head_sha"], self.validation["head_sha"])
+        self.assertEqual(self.result()[0], "ELIGIBLE")
+        for target, change in (
+                (self.push_runs, dict(total_count=1, workflow_runs=[self.run])),
+                (self.push_runs, dict(workflow_runs=[self.push, self.push.copy()])),
+                (self.push, dict(event="pull_request")), (self.push, dict(head_branch="other")),
+                (self.push, dict(status="in_progress")), (self.push, dict(conclusion="failure")),
+                (self.push, dict(run_attempt=2)), (self.push, dict(head_sha=self.base)),
+                (self.push, dict(referenced_workflows=self.validation["referenced_workflows"])),
+                (self.push_jobs[1], dict(conclusion="failure")), (self.push_jobs[2], dict(status="queued")),
+                (self.push_jobs[2], dict(run_id=43)), (self.push_jobs[2], dict(name="build / build (amd64)")),
+                (self.push_jobs[1], dict(head_sha=self.base)), (self.push_jobs[-1], dict(conclusion="success"))):
+            with self.subTest(change=change), patch.dict(target, change):
+                self.assertEqual(self.result()[0], "BLOCK")
+        self.push_jobs.pop()
+        self.assertEqual(self.result()[0], "BLOCK")
+
+    def test_target_tag_must_be_provably_absent_for_live_preview(self):
+        self.prepare(merge=True)
+        for response in ([dict(object=dict(sha=self.base))], None, {}):
+            with patch.dict(self.responses, {self.tag_query: response}):
+                self.assertEqual(self.result()[0], "BLOCK")
+        del self.responses[self.tag_query]
+        self.assertEqual(self.result()[0], "BLOCK")
+        self.responses[self.tag_query] = []
+        self.git("tag", self.tag+"-1", self.new["commit"])
+        self.assertEqual(self.result()[0], "BLOCK")
+        self.publish_fixture(self.new)
+        self.responses[policy.API+"/git/ref/tags/"+self.tag+"-1"]["object"]["sha"] = self.base
+        self.assertEqual(self.result(replay=True)[0], "BLOCK")
 
     def test_clean_merge_and_inventory_drift(self):
         self.prepare(merge=True)

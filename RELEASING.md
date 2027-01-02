@@ -125,9 +125,15 @@ python3 -B -m scripts.preview_patch previous.json candidate.json \
 - **BLOCK** means missing, conflicting or failed evidence. Investigate before
   proceeding. Manual preparations and retries remain outside this simulation.
 
+The PR and the push to `main` must each have their own successful Validate
+run with both native builds, even on a fast-forward. A live preview requires
+the target tag to be absent locally and on GitHub. An existing tag or an
+inconclusive lookup blocks the preview, including retries.
+
 Replace `--digest "$CANDIDATE_REVIEW_SHA256"` with `--replay` for a published
-pair. Replay checks the candidate's release record instead of live branch
-tips and latest releases. It needs the original PR, job and unexpired artifact
+pair. Replay requires the published tag to match the candidate. It checks
+the release record instead of live branch tips and latest releases.
+It grants no current approval. It needs the original PR, job and unexpired artifact
 metadata. It cannot reconstruct earlier tag or asset states.
 
 The command reads Git objects, public GitHub metadata and the upstream

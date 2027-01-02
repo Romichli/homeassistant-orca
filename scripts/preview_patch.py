@@ -105,32 +105,42 @@ def selector(merged, target):
           "Unexpected selector PR origin, parent or merge tree.")
     exact_change(base, merged, {pins.TARGET: target + "\n"})
 
+    # A fast-forward has the same SHA for both events. Require separate successful runs.
+    pr_run, sha = validation(head, "pull_request", f"refs/pull/{int(pr['number'])}/merge")
+    push_run, pushed = validation(merged, "push", "refs/heads/main")
+    check(pr_run != push_run and pushed == merged, "Unexpected main validation revision.")
     # Merged PRs can have an empty pull_requests array. Bind the tested merge by its tree.
-    runs = api(f"actions/runs?event=pull_request&head_sha={head}")
-    check(runs["total_count"] == len(runs["workflow_runs"]), "Incomplete PR run history.")
+    tested = api("git/commits/" + sha)
+    check(tested["sha"] == sha and tested["tree"]["sha"] == tree(merged)
+          and [p["sha"] for p in tested["parents"]] == [base, head], "Different PR tree tested.")
+    return base
+
+
+def validation(head, event, ref):
+    runs = api(f"actions/runs?event={event}&head_sha={head}")
+    check(runs["total_count"] == len(runs["workflow_runs"]), "Incomplete validation history.")
     validations = [r for r in runs["workflow_runs"] if r["workflow_id"] == 465203841]
-    check(len(validations) == 1, "Expected one validation run for the selector.")
+    check(len(validations) == 1, "Expected one validation run for each of the PR and main.")
     run, = validations
     build, = run["referenced_workflows"]
     sha = build["sha"]
     check(run["head_sha"] == head and run["head_repository"]["full_name"] == policy.REPO
           and run["repository"]["full_name"] == policy.REPO
-          and run["path"] == ".github/workflows/validate.yaml" and run["event"] == "pull_request"
+          and run["path"] == ".github/workflows/validate.yaml" and run["event"] == event
+          and (event != "push" or run["head_branch"] == "main")
           and run["conclusion"] == "success" and run["status"] == "completed" and run["run_attempt"] == 1
-          and re.fullmatch(policy.SHA, sha) and build["ref"] == f"refs/pull/{int(pr['number'])}/merge"
+          and re.fullmatch(policy.SHA, sha) and build["ref"] == ref
           and build["path"] == f"{policy.REPO}/.github/workflows/build.yaml@{sha}",
-          "Unverified selector validation.")
-    jobs = api(f"actions/runs/{int(run['id'])}/attempts/1/jobs?per_page=100")
-    expected = {"build / " + job: "success" for job in ("lint", "build (amd64)", "build (arm64)")}
-    expected["build / sources"] = "skipped"
-    check(jobs["total_count"] == len(jobs["jobs"]) == len(expected)
-          and {job["name"]: job["conclusion"] for job in jobs["jobs"]} == expected
-          and all(job["head_sha"] == head and job["run_id"] == run["id"] and job["run_attempt"] == 1
-                  for job in jobs["jobs"]), "Missing or unexpected PR checks.")
-    tested = api("git/commits/" + sha)
-    check(tested["sha"] == sha and tested["tree"]["sha"] == tree(merged)
-          and [p["sha"] for p in tested["parents"]] == [base, head], "Different PR tree tested.")
-    return base
+          "Unverified PR or main validation.")
+    number = int(run["id"])
+    jobs = api(f"actions/runs/{number}/attempts/1/jobs?per_page=100")
+    check(all(job["status"] == "completed" for job in jobs["jobs"]), "Unfinished validation jobs.")
+    expected = {"build / lint", "build / build (amd64)", "build / build (arm64)"}
+    try:
+        policy.verify_jobs(jobs, head, number, expected, "build / sources")
+    except SystemExit:
+        raise Blocked("Missing or unexpected PR or main checks.") from None
+    return number, sha
 
 
 def preparation(doc, merged):
@@ -162,6 +172,10 @@ def assess(previous, candidate, trusted, digest=None):
     if replay:
         stable(new, digest)
     else:
+        # Only a successful empty listing proves absence. Never infer it from a failed lookup.
+        target = "v" + new["version"]
+        check(not git("tag", "--list", target) and api("git/matching-refs/tags/" + target) == [],
+              "Target release tag already exists or could not be ruled out.")
         branch = f"orca-ci/{new['version']}/{new['run']}-1"
         check(api("releases/latest")["tag_name"] == "v" + old["version"]
               and api("git/ref/heads/main")["object"]["sha"] == merged
@@ -231,5 +245,5 @@ if __name__ == "__main__":
             decision, reason = preview(previous.read(65537), candidate.read(65537), args.trusted, args.digest)
     except OSError:
         decision, reason = "BLOCK", "Missing or unreadable review file."
-    print("Historical replay" if args.replay else "Preparation preview", decision, reason, sep=" | ")
+    print("Historical replay only, no current approval" if args.replay else "Preparation preview", decision, reason, sep=" | ")
     print("Technical simulation only. Review upstream behavior and account access before approval.")
