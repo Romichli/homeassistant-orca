@@ -11,14 +11,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import orca_patch as policy, update_upstream as pins
+from scripts import orca_patch as policy, preview_patch as preview, update_upstream as pins
 
 
-class ScheduledPatch(unittest.TestCase):
+class PatchFixture(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
 
-    def setUp(self):
+    def checkout(self, baseline=None, target=None):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(root)
@@ -29,10 +29,17 @@ class ScheduledPatch(unittest.TestCase):
             shutil.copyfile(src, dst)
             self.enterContext(patch.object(pins, key, dst))
         self.enterContext(patch.object(pins, "REPO", root))
+        if baseline:
+            # Synthetic inputs, independent of the history available in shallow CI checkouts.
+            current, app = pins.pins()
+            pins.CHANGELOG.write_text("# Changelog\n")
+            checksums = json.loads(pins.CHECKSUMS.read_text())
+            checksums.update(version=baseline, browser={})
+            pins.apply(current, app, baseline, checksums)
         self.current, self.app = pins.pins()
         pins.TARGET.write_text(f"v{self.current}\n")
         prefix, n = self.current.rsplit(".", 1)
-        self.version = f"{prefix}.{int(n) + 1}"
+        self.version = target or f"{prefix}.{int(n) + 1}"
         self.tag = "v" + self.version
         self.workflow = Path(policy.AUTO)
         self.workflow.parent.mkdir()
@@ -82,7 +89,7 @@ class ScheduledPatch(unittest.TestCase):
                      for name in names + ["Report update failure"]]
         self.jobs[-1]["conclusion"] = "skipped"
         self.annotated = dict(sha="c"*40, tag=self.tag, object=dict(type="commit", sha="d"*40))
-        responses = {
+        self.responses = {
             upstream: dict(id=1183888342, full_name=policy.UPSTREAM),
             upstream+"/releases/latest": self.release, upstream+"/releases/tags/"+self.tag: self.release,
             upstream+"/git/ref/tags/"+self.tag: dict(ref="refs/tags/"+self.tag, object=dict(type="tag", sha="c"*40)),
@@ -90,9 +97,14 @@ class ScheduledPatch(unittest.TestCase):
             policy.API+"/releases/latest": dict(tag_name="v"+self.app),
             policy.API+"/actions/runs/42/attempts/1/jobs?per_page=100": dict(total_count=10, jobs=self.jobs),
         }
-        self.enterContext(patch.object(policy, "api", side_effect=responses.__getitem__))
+        self.enterContext(patch.object(policy, "api", side_effect=self.responses.__getitem__))
         self.pages = self.enterContext(patch.object(policy, "pages", return_value=[]))
         self.enterContext(patch("urllib.request.urlopen", side_effect=lambda *a, **k: BytesIO(sums)))
+
+
+class ScheduledPatch(PatchFixture):
+    def setUp(self):
+        self.checkout()
 
     def stage(self, modify=False):
         result = StringIO()
@@ -185,3 +197,198 @@ class ScheduledPatch(unittest.TestCase):
         with patch.dict(self.release, tag_name="v"+self.current), redirect_stdout(StringIO()) as result:
             policy.select()
         self.assertEqual(result.getvalue(), "update=false\n")
+
+
+def encode(doc):
+    return json.dumps(doc).encode()
+
+
+def digest(doc):
+    return hashlib.sha256(encode(doc)).hexdigest()
+
+
+class PatchPreview(PatchFixture):
+    def record(self, version, commit, run):
+        images = {}
+        for arch, inventory in self.report["images"].items():
+            images[arch] = dict(inventory, arch=arch, commit=commit, archive_sha256="b"*64, sbom_sha256="c"*64,
+                                **{k: "sha256:"+"d"*64 for k in ("image", "config", "attestation", "index", "docker_id")})
+        return dict(version=version, commit=commit, run=run, images=images, sealed=True, sources_sha256="e"*64)
+
+    def publish_fixture(self, doc):
+        tag = "v" + doc["version"]
+        self.responses[policy.API+"/git/ref/tags/"+tag] = dict(object=dict(sha=doc["commit"]))
+        self.responses[policy.API+"/releases/tags/"+tag] = dict(
+            tag_name=tag, published_at="2026-01-01", draft=False, prerelease=False,
+            body=f"<!-- Approved distribution {digest(doc)} -->",
+            assets=[dict(name=f"orca-sources-{doc['version']}.tar", state="uploaded",
+                         digest="sha256:"+doc["sources_sha256"])])
+
+    def prepare(self, *, merge=False, intervening=False, tamper=None, baseline="1.4.327", target=None):
+        self.checkout(baseline, target)
+        self.old = self.record(self.app, self.base, "41")
+        self.publish_fixture(self.old)
+        if intervening:
+            self.workflow.write_text("changed")
+            Path("orca_ade/start_orca.py").write_text("changed")
+            self.git("add", "orca_ade", ".github")
+            self.git("commit", "-m", "Startup and workflow changes")
+        base = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-b", "selector")
+        pins.TARGET.write_text(self.tag+"\n")
+        self.git("commit", "-am", "Select Orca")
+        head = self.git("rev-parse", "HEAD")
+        self.git("checkout", "main")
+        self.git("merge", "--no-ff" if merge else "--ff-only", "selector")
+        merged = self.git("rev-parse", "HEAD")
+        pins.apply(self.current, self.app, self.version, pins.upstream_checksums(self.version, self.release))
+        if tamper:
+            tamper()
+        self.git("commit", "-am", f"chore: release {self.version}-1 (Orca {self.version})")
+        child = self.git("rev-parse", "HEAD")
+        self.new = self.record(self.version+"-1", child, "42")
+        self.git("checkout", "--detach", self.base)
+
+        repo = dict(id=1, full_name=policy.REPO)
+        self.pr = dict(number=12, merged_at="2026-01-01", merge_commit_sha=merged,
+                       user=dict(type="Bot", login="renovate[bot]"),
+                       base=dict(repo=repo, sha=base, ref="main"), head=dict(repo=repo, sha=head))
+        tested = "1"*40
+        self.validation = dict(id=43, workflow_id=465203841, event="pull_request", run_attempt=1,
+                               head_sha=head, repository=repo, head_repository=repo, conclusion="success",
+                               status="completed", path=".github/workflows/validate.yaml",
+                               referenced_workflows=[dict(sha=tested, ref="refs/pull/12/merge",
+                                                          path=f"{policy.REPO}/.github/workflows/build.yaml@{tested}")])
+        self.tested = dict(sha=tested, tree=dict(sha=preview.tree(merged)), parents=[dict(sha=base), dict(sha=head)])
+        self.pr_jobs = [dict(name="build / "+job, run_id=43, run_attempt=1, head_sha=head, status="completed",
+                             conclusion="skipped" if job == "sources" else "success")
+                        for job in ("lint", "build (amd64)", "build (arm64)", "sources")]
+        self.run.update(repository=repo, event="push", head_sha=merged)
+        self.run["referenced_workflows"][0].update(sha=merged, path=f"{policy.REPO}/.github/workflows/build.yaml@{merged}")
+        for job in self.jobs:
+            job["head_sha"] = merged
+        origin = dict(id=42, head_sha=merged, head_branch="main", repository_id=1, head_repository_id=1)
+        self.artifacts = [dict(id=i, name=name, digest="sha256:"+"a"*64, expired=False, workflow_run=origin)
+                          for i, name in enumerate(("distribution", "review-amd64", "review-arm64"), 1)]
+        self.main = dict(sha=merged)
+        self.push = dict(self.validation, id=44, event="push", head_sha=merged, head_branch="main",
+                         referenced_workflows=self.run["referenced_workflows"])
+        self.push_runs = dict(total_count=2, workflow_runs=[self.push, self.run])
+        self.push_jobs = [dict(job, run_id=44, head_sha=merged) for job in self.pr_jobs]
+        self.tag_query = policy.API+"/git/matching-refs/tags/"+self.tag+"-1"
+        self.responses.update({policy.API+"/"+key: value for key, value in {
+            "git/ref/heads/main": dict(object=self.main),
+            "git/matching-refs/tags/"+self.tag+"-1": [],
+            "actions/runs?event=push&head_sha="+merged: self.push_runs,
+            "actions/runs/44/attempts/1/jobs?per_page=100": dict(total_count=4, jobs=self.push_jobs),
+            f"git/ref/heads/orca-ci/{self.version}-1/42-1": dict(object=dict(sha=child)),
+            "commits/"+merged+"/pulls": [self.pr],
+            "git/commits/"+tested: self.tested,
+            "actions/runs?event=pull_request&head_sha="+head: dict(total_count=1, workflow_runs=[self.validation]),
+            "actions/runs/43/attempts/1/jobs?per_page=100": dict(total_count=4, jobs=self.pr_jobs),
+            "actions/runs/42": self.run,
+            "actions/runs/42/artifacts": dict(total_count=3, artifacts=self.artifacts),
+        }.items()})
+        self.enterContext(patch.object(preview, "public", policy.api))
+
+    def result(self, replay=False):
+        return preview.preview(encode(self.old), encode(self.new), digest(self.old), None if replay else digest(self.new))
+
+    def test_synthetic_327_to_328_fast_forward_and_replay(self):
+        self.prepare()
+        self.pr.update(user=dict(type="User"), author_association="MEMBER")
+        with patch.dict(os.environ, GITHUB_OUTPUT="out"), redirect_stdout(StringIO()) as output:
+            self.assertEqual(self.result()[0], "ELIGIBLE")
+            self.publish_fixture(self.new)
+            self.responses[self.tag_query] = [dict(ref="refs/tags/"+self.tag+"-1", object=dict(sha=self.new["commit"]))]
+            self.assertEqual(self.result()[0], "BLOCK")
+            self.assertEqual(self.result(replay=True)[0], "ELIGIBLE")
+        with patch.dict(self.new, sources_sha256="9"*64):
+            self.assertEqual(self.result(replay=True)[0], "BLOCK")
+        self.assertFalse(Path("out").exists())
+        self.assertEqual(output.getvalue(), "")
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.git("diff", "HEAD"), "")
+
+    def test_main_validation_is_separate_even_on_fast_forward(self):
+        self.prepare()
+        self.assertEqual(self.push["head_sha"], self.validation["head_sha"])
+        self.assertEqual(self.result()[0], "ELIGIBLE")
+        for target, change in (
+                (self.push_runs, dict(total_count=1, workflow_runs=[self.run])),
+                (self.push_runs, dict(workflow_runs=[self.push, self.push.copy()])),
+                (self.push, dict(event="pull_request")), (self.push, dict(head_branch="other")),
+                (self.push, dict(status="in_progress")), (self.push, dict(conclusion="failure")),
+                (self.push, dict(run_attempt=2)), (self.push, dict(head_sha=self.base)),
+                (self.push, dict(referenced_workflows=self.validation["referenced_workflows"])),
+                (self.push_jobs[1], dict(conclusion="failure")), (self.push_jobs[2], dict(status="queued")),
+                (self.push_jobs[2], dict(run_id=43)), (self.push_jobs[2], dict(name="build / build (amd64)")),
+                (self.push_jobs[1], dict(head_sha=self.base)), (self.push_jobs[-1], dict(conclusion="success"))):
+            with self.subTest(change=change), patch.dict(target, change):
+                self.assertEqual(self.result()[0], "BLOCK")
+        self.push_jobs.pop()
+        self.assertEqual(self.result()[0], "BLOCK")
+
+    def test_target_tag_must_be_provably_absent_for_live_preview(self):
+        self.prepare(merge=True)
+        for response in ([dict(object=dict(sha=self.base))], None, {}):
+            with patch.dict(self.responses, {self.tag_query: response}):
+                self.assertEqual(self.result()[0], "BLOCK")
+        del self.responses[self.tag_query]
+        self.assertEqual(self.result()[0], "BLOCK")
+        self.responses[self.tag_query] = []
+        self.git("tag", self.tag+"-1", self.new["commit"])
+        self.assertEqual(self.result()[0], "BLOCK")
+        self.publish_fixture(self.new)
+        self.responses[policy.API+"/git/ref/tags/"+self.tag+"-1"]["object"]["sha"] = self.base
+        self.assertEqual(self.result(replay=True)[0], "BLOCK")
+
+    def test_clean_merge_and_inventory_drift(self):
+        self.prepare(merge=True)
+        self.assertEqual(self.result()[0], "ELIGIBLE")
+        for field, value in (("debian_sha256", "9"*64), ("inventory_sha256", "9"*64),
+                             ("additional_packages", [["another", "1"]])):
+            with patch.dict(self.new["images"]["arm64"], {field: value}):
+                self.assertEqual(self.result()[0], "REVIEW")
+
+    def test_foreign_stale_failed_and_missing_evidence(self):
+        self.prepare()
+        for target, change in (
+                (self.pr, dict(merged_at=None)), (self.pr["head"], dict(repo=dict(full_name="another/repo"))),
+                (self.pr["user"], dict(login="other[bot]")), (self.validation, dict(run_attempt=2)),
+                (self.tested["tree"], dict(sha="0"*40)), (self.pr_jobs[1], dict(conclusion="failure")),
+                (self.run, dict(path="other")), (self.jobs[2], dict(conclusion="failure")),
+                (self.jobs[-2], dict(conclusion="skipped")), (self.main, dict(sha=self.base)),
+                (self.artifacts[1], dict(expired=True)), (self.artifacts[2]["workflow_run"], dict(repository_id=2)),
+                (self.new, dict(sealed=False)), (self.new, dict(images={})), (self.new, dict(version=self.app)),
+                (self.new, dict(version="1.4.328-beta-1")), (self.new, dict(sources_sha256="")),
+                (self.release, dict(prerelease=True)), (self.release["assets"][-1], dict(uploader=dict(id=0))),
+                (self.release["assets"][1], dict(digest="sha256:"+"f"*64))):
+            with self.subTest(change=change), patch.dict(target, change):
+                self.assertEqual(self.result()[0], "BLOCK")
+        self.assertEqual(preview.preview(encode(self.old), encode(self.new), digest(self.old), "0"*64)[0], "BLOCK")
+        self.assertEqual(preview.preview(encode(self.old), encode(self.new), "0"*64)[0], "BLOCK")
+        with patch.object(preview, "public", side_effect=ValueError("::warning::untrusted")):
+            decision, reason = self.result()
+            self.assertEqual(decision, "BLOCK")
+            self.assertNotIn("untrusted", reason)
+
+    def test_unexpected_workflow_in_generated_commit_blocks_even_with_other_changes(self):
+        self.prepare(intervening=True, tamper=lambda: self.workflow.write_text("unexpected"))
+        self.assertEqual(self.result()[0], "BLOCK")
+
+    def test_changed_mode(self):
+        self.prepare(tamper=lambda: pins.DOCKERFILE.chmod(0o755))
+        self.assertEqual(self.result()[0], "BLOCK")
+
+    def test_same_files_but_wrong_content(self):
+        self.prepare(tamper=lambda: pins.CHANGELOG.write_text("unexpected"))
+        self.assertEqual(self.result()[0], "BLOCK")
+
+    def test_synthetic_329_to_330_intervening_changes(self):
+        self.prepare(merge=True, intervening=True, baseline="1.4.329")
+        self.assertEqual(self.result(), ("REVIEW", "intervening commits since the trusted release"))
+
+    def test_minor(self):
+        self.prepare(target="1.5.0")
+        self.assertEqual(self.result(), ("REVIEW", "major or minor upgrade"))
