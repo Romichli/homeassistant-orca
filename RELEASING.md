@@ -136,9 +136,16 @@ the release record instead of live branch tips and latest releases.
 It grants no current approval. It needs the original PR, job and unexpired artifact
 metadata. It cannot reconstruct earlier tag or asset states.
 
-The command reads Git objects, public GitHub metadata and the upstream
-checksum list. It uses no credentials, writes no workflow outputs and never
-runs in the publisher. It relies on successful native checks, source and
+The preview is anonymous by default. If GitHub hides a human author's
+membership, add `--gh-membership` to the same command. Only a single
+otherwise verified selector PR shown as `CONTRIBUTOR` can trigger one
+additional GET to the same commit's PR list on github.com. This uses the
+existing login of a trusted `~/.local/bin/gh` (otherwise `/usr/bin/gh`).
+Only `MEMBER` with an otherwise identical response qualifies. Missing
+access, inconsistent data or a failed lookup still yields **BLOCK**.
+
+All other requests stay anonymous. The preview writes no workflow outputs
+and never runs in the publisher. It relies on successful native checks, source and
 license verification, artifact metadata and the independently pinned reports.
 It does not download the images again or prove that upstream behavior,
 account access or data handling stayed safe. Review those changes separately.

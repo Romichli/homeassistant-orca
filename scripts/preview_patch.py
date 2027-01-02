@@ -1,9 +1,11 @@
 """Read-only rehearsal of a prepared Orca patch. Never a publication gate."""
 import argparse
 import hashlib
-import json
+import os
+from pathlib import Path
 import re
 import subprocess
+from subprocess import run as gh_run
 import urllib.request
 
 from scripts import orca_patch as policy, update_upstream as pins
@@ -23,7 +25,7 @@ def check(ok, reason):
 def public(path):
     # No gh profile, environment token or write API. All path components are validated.
     with urllib.request.urlopen("https://api.github.com/" + path, timeout=20) as response:
-        return json.load(response)
+        return parse(response.read())
 
 
 def api(path):
@@ -89,14 +91,48 @@ def stable(doc, digest):
           "Stable release, source archive or tag mismatch.")
 
 
-def selector(merged, target):
+def trusted_gh():
+    # Ignore PATH, the checkout and symlinks. Use only a private or system installation.
+    local = Path.home() / ".local/bin/gh"
+    gh = local if local.exists() else Path("/usr/bin/gh")
+    check(gh.is_absolute() and gh.is_file() and not gh.is_relative_to(pins.REPO), "Expected a trusted gh installation.")
+    for path in (gh, *gh.parents):
+        info = path.lstat()
+        check(not path.is_symlink() and info.st_uid in (0, os.geteuid()) and not info.st_mode & 0o022,
+              "Untrusted gh installation.")
+    return gh
+
+
+def confirm_membership(merged, pr):
+    check(re.fullmatch(policy.SHA, merged) and pr["merge_commit_sha"] == merged
+          and all(type(n) is int and n > 0 for n in (pr["id"], pr["number"], pr["user"]["id"]))
+          and isinstance(pr["user"]["login"], str) and pr["user"]["login"], "Incomplete PR identity.")
+    try:
+        # Keep gh's login local. In particular, never inherit token, host or debug overrides.
+        response = gh_run([str(trusted_gh()), "api", "--hostname", "github.com", "--method", "GET",
+                           f"{policy.API}/commits/{merged}/pulls"],
+                          cwd="/", env={"HOME": str(Path.home()), "PATH": "/usr/bin:/bin",
+                                        "GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"},
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          check=True, timeout=20)
+        verified = parse(response.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise Blocked("Could not verify membership with gh.") from None
+    # Retain the public PR for every check. Only the membership field may differ.
+    check(verified == [dict(pr, author_association="MEMBER")], "Missing or inconsistent membership evidence.")
+
+
+def selector(merged, target, gh_membership):
     prs = api(f"commits/{merged}/pulls")
     matches = [p for p in prs if p["merged_at"] and p["merge_commit_sha"] == merged]
     check(len(matches) == 1, "Expected one merged selector PR.")
     pr, = matches
-    check((pr["user"]["type"] == "User" and pr["author_association"] in {"OWNER", "MEMBER", "COLLABORATOR"})
-          or (pr["user"]["type"] == "Bot" and pr["user"]["login"] == "renovate[bot]"),
-          "Unrecognized selector PR author.")
+    hidden = (gh_membership and len(prs) == 1 and pr["user"]["type"] == "User"
+              and pr["author_association"] == "CONTRIBUTOR")
+    if not hidden:
+        check((pr["user"]["type"] == "User" and pr["author_association"] in {"OWNER", "MEMBER", "COLLABORATOR"})
+              or (pr["user"]["type"] == "Bot" and pr["user"]["login"] == "renovate[bot]"),
+              "Unrecognized selector PR author.")
     head, base = pr["head"]["sha"], pr["base"]["sha"]
     check(pr["base"]["repo"]["full_name"] == pr["head"]["repo"]["full_name"] == policy.REPO
           and pr["base"]["ref"] == "main" and re.fullmatch(policy.SHA, base)
@@ -113,6 +149,8 @@ def selector(merged, target):
     tested = api("git/commits/" + sha)
     check(tested["sha"] == sha and tested["tree"]["sha"] == tree(merged)
           and [p["sha"] for p in tested["parents"]] == [base, head], "Different PR tree tested.")
+    if hidden:
+        confirm_membership(merged, pr)
     return base
 
 
@@ -155,7 +193,7 @@ def preparation(doc, merged):
               for a in metadata["artifacts"]), "Foreign artifacts.")
 
 
-def assess(previous, candidate, trusted, digest=None):
+def assess(previous, candidate, trusted, digest=None, *, gh_membership=False):
     old = report(previous, trusted)
     stable(old, trusted)
     replay = digest is None
@@ -190,7 +228,7 @@ def assess(previous, candidate, trusted, digest=None):
         preparation(new, merged)
     except (ValueError, SystemExit):
         raise Blocked("Preparation jobs or sealed artifacts failed verification.") from None
-    parent = selector(merged, tag)
+    parent = selector(merged, tag, gh_membership)
     check(git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v*-*", parent).strip()
           == ("v" + old["version"]).encode() and git("rev-parse", "refs/tags/v" + old["version"]).strip()
           == base.encode() and read(parent, pins.TARGET) == "v" + current + "\n"
@@ -221,9 +259,9 @@ def assess(previous, candidate, trusted, digest=None):
     return "ELIGIBLE", "only the stable patch and generated pins changed with matching inventories"
 
 
-def preview(*args):
+def preview(*args, gh_membership=False):
     try:
-        return assess(*args)
+        return assess(*args, gh_membership=gh_membership)
     except Blocked as exc:
         return "BLOCK", str(exc)
     except (Exception, SystemExit):
@@ -232,17 +270,19 @@ def preview(*args):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("previous")
     parser.add_argument("candidate")
     parser.add_argument("--trusted", required=True, help="reviewed baseline report SHA-256")
+    parser.add_argument("--gh-membership", action="store_true", help="confirm hidden PR membership with one gh GET")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--digest", help="candidate review SHA-256 from the independent approval summary")
     mode.add_argument("--replay", action="store_true", help="check an already published candidate")
     args = parser.parse_args()
     try:
         with open(args.previous, "rb") as previous, open(args.candidate, "rb") as candidate:
-            decision, reason = preview(previous.read(65537), candidate.read(65537), args.trusted, args.digest)
+            decision, reason = preview(previous.read(65537), candidate.read(65537), args.trusted, args.digest,
+                                       gh_membership=args.gh_membership)
     except OSError:
         decision, reason = "BLOCK", "Missing or unreadable review file."
     print("Historical replay only, no current approval" if args.replay else "Preparation preview", decision, reason, sep=" | ")
