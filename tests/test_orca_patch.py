@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import urllib.request
 from unittest.mock import patch
 
 from scripts import orca_patch as policy, preview_patch as preview, update_upstream as pins
@@ -291,8 +292,105 @@ class PatchPreview(PatchFixture):
         }.items()})
         self.enterContext(patch.object(preview, "public", policy.api))
 
-    def result(self, replay=False):
-        return preview.preview(encode(self.old), encode(self.new), digest(self.old), None if replay else digest(self.new))
+    def result(self, replay=False, *, gh_membership=False):
+        return preview.preview(encode(self.old), encode(self.new), digest(self.old),
+                               None if replay else digest(self.new), gh_membership=gh_membership)
+
+    def hidden_member(self):
+        self.prepare(merge=True, intervening=True)
+        self.pr.update(id=87, user=dict(type="User", id=31, login="example"), author_association="CONTRIBUTOR")
+        return dict(self.pr, author_association="MEMBER")
+
+    def test_membership_is_opt_in_and_only_one_fixed_get(self):
+        public = preview.public
+        member = self.hidden_member()
+        with patch.object(preview, "gh_run") as gh:
+            self.assertEqual(self.result()[0], "BLOCK")
+            gh.assert_not_called()
+            anonymous = policy.api.call_args_list.copy()
+            policy.api.reset_mock()
+
+        checksum = urllib.request.urlopen
+
+        def unsigned(url, *, timeout):
+            # A bare URL carries no custom authentication headers.
+            self.assertIsInstance(url, str)
+            if url.startswith("https://api.github.com/"):
+                return BytesIO(encode(policy.api(url.removeprefix("https://api.github.com/"))))
+            self.assertEqual(url, f"https://github.com/{policy.UPSTREAM}/releases/download/{self.tag}/orca-server-sha256sums.txt")
+            return checksum(url, timeout=timeout)
+
+        self.enterContext(patch.object(preview, "public", public))
+        self.enterContext(patch("urllib.request.urlopen", side_effect=unsigned))
+
+        def request(argv, **kwargs):
+            self.assertEqual(argv, ["/usr/bin/gh", "api", "--hostname", "github.com", "--method", "GET",
+                                    f"{policy.API}/commits/{self.pr['merge_commit_sha']}/pulls"])
+            self.assertEqual(kwargs["cwd"], "/")
+            self.assertTrue(kwargs["check"])
+            self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
+            self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
+            self.assertFalse(kwargs.get("shell"))
+            self.assertEqual(set(kwargs["env"]), {"HOME", "PATH", "GH_PROMPT_DISABLED", "GH_NO_UPDATE_NOTIFIER"})
+            return subprocess.CompletedProcess(argv, 0, stdout=encode([member]))
+
+        with patch.object(preview, "trusted_gh", return_value=Path("/usr/bin/gh")), \
+                patch.object(preview, "gh_run", side_effect=request) as gh:
+            self.assertEqual(self.result(gh_membership=True), ("REVIEW", "intervening commits since the trusted release"))
+            gh.assert_called_once()
+            self.assertEqual(policy.api.call_args_list[:len(anonymous)], anonymous)
+            self.assertIn(policy.API + "/actions/runs/44/attempts/1/jobs?per_page=100",
+                          [c.args[0] for c in policy.api.call_args_list])
+            with patch.dict(self.push_jobs[2], conclusion="failure"):
+                self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+
+    def test_no_authenticated_request_for_bot_known_member_other_role_or_bad_merge(self):
+        self.prepare()
+        with patch.object(preview, "trusted_gh") as gh:
+            self.assertEqual(self.result(gh_membership=True)[0], "ELIGIBLE")
+            self.pr.update(user=dict(type="User", id=31, login="example"), id=87, author_association="MEMBER")
+            self.assertEqual(self.result(gh_membership=True)[0], "ELIGIBLE")
+            self.pr["author_association"] = "NONE"
+            self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+            self.pr["author_association"] = "CONTRIBUTOR"
+            with patch.dict(self.pr["head"], sha="bad"):
+                self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+            with patch.dict(self.pr["user"], id=None):
+                self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+            gh.assert_not_called()
+
+    def test_untrusted_installation_or_ambiguous_public_pr_never_starts_gh(self):
+        self.hidden_member()
+        local = Path.cwd() / ".local/bin/gh"
+        local.parent.mkdir(parents=True)
+        local.write_text("untrusted")
+        with patch.object(Path, "home", return_value=Path.cwd()), patch.object(preview, "gh_run") as gh:
+            self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+            gh.assert_not_called()
+        key = policy.API + "/commits/" + self.pr["merge_commit_sha"] + "/pulls"
+        self.responses[key].append(dict(self.pr, merged_at=None))
+        with patch.object(preview, "trusted_gh") as gh:
+            self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+            gh.assert_not_called()
+
+    def test_conflicting_hidden_membership_or_failed_lookup_blocks(self):
+        member = self.hidden_member()
+        changed = [dict(number=99), dict(id=88), dict(merge_commit_sha=self.base),
+                   dict(head=dict(member["head"], sha=self.base)), dict(base=dict(member["base"], ref="other")),
+                   dict(user=dict(member["user"], id=32)), dict(user=dict(member["user"], login="another")),
+                   dict(author_association="OWNER"), dict(author_association="COLLABORATOR")]
+        replies = [[], [member, member], [self.pr], *[[dict(member, **update)] for update in changed]]
+        with patch.object(preview, "trusted_gh", return_value=Path("/usr/bin/gh")), \
+                patch.object(preview, "gh_run") as gh:
+            for data in [b"invalid", *map(encode, replies)]:
+                gh.return_value = subprocess.CompletedProcess([], 0, stdout=data)
+                self.assertEqual(self.result(gh_membership=True)[0], "BLOCK")
+            for error in (OSError("private"), subprocess.TimeoutExpired("private", 20),
+                          subprocess.CalledProcessError(1, "private")):
+                gh.side_effect = error
+                decision, reason = self.result(gh_membership=True)
+                self.assertEqual(decision, "BLOCK")
+                self.assertNotIn("private", reason)
 
     def test_synthetic_327_to_328_fast_forward_and_replay(self):
         self.prepare()
