@@ -100,6 +100,44 @@ After both upstream smoke tests pass, preparation builds the exact release
 commit in fresh jobs. Only the release OCI exports can be sealed. No image or
 package cache crosses the job boundary.
 
+### Optional patch preview
+
+While production waits, run this local simulation from a trusted checkout
+with full history, tags and the prepared commit available. Never check out
+the candidate to run it. Use the two original `review.json` files from the
+`distribution` artifacts. Retain the last reviewed stable report before
+artifacts expire. Pin its SHA-256 independently from the approved release
+(`Approved distribution` in the release body). Copy the candidate **Review
+SHA-256** from the matching approval workflow summary, never from candidate
+input.
+
+```bash
+python3 -B -m scripts.preview_patch previous.json candidate.json \
+  --trusted "$STABLE_REVIEW_SHA256" --digest "$CANDIDATE_REVIEW_SHA256"
+```
+
+- **ELIGIBLE** means a same-series stable patch passed the technical checks.
+  The merged selector PR (fast-forward or merge commit) and the five generated
+  files account for the entire change since the trusted release. Both
+  platform inventories match the existing patch policy.
+- **REVIEW** covers other commits before the selector, larger upgrades or
+  inventory changes. Review the full range, including startup and workflow changes.
+- **BLOCK** means missing, conflicting or failed evidence. Investigate before
+  proceeding. Manual preparations and retries remain outside this simulation.
+
+Replace `--digest "$CANDIDATE_REVIEW_SHA256"` with `--replay` for a published
+pair. Replay checks the candidate's release record instead of live branch
+tips and latest releases. It needs the original PR, job and unexpired artifact
+metadata. It cannot reconstruct earlier tag or asset states.
+
+The command reads Git objects, public GitHub metadata and the upstream
+checksum list. It uses no credentials, writes no workflow outputs and never
+runs in the publisher. It relies on successful native checks, source and
+license verification, artifact metadata and the independently pinned reports.
+It does not download the images again or prove that upstream behavior,
+account access or data handling stayed safe. Review those changes separately.
+All production approval and distribution checks still apply.
+
 ### Manual updates and recovery
 
 Check for an existing selector PR or pending release before intervening.

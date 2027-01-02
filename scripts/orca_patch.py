@@ -112,10 +112,10 @@ def check_proposals(tag):
                         "An open or rejected selector PR conflicts with this release.")
 
 
-def provenance(release, tag):
+def upstream_evidence(release, tag, lookup):
     upstream = "repos/" + UPSTREAM
-    repo = api(upstream)
-    tagged = api(f"{upstream}/releases/tags/{tag}")
+    repo = lookup(upstream)
+    tagged = lookup(f"{upstream}/releases/tags/{tag}")
     # Download counters may change between calls. Bind the release and all asset identities.
 
     def identity(item):
@@ -128,11 +128,11 @@ def provenance(release, tag):
             and release["url"] == f"https://api.github.com/{upstream}/releases/{int(release['id'])}"
             and release["author"]["id"] == 41898282 and release["target_commitish"] == "main",
             "The latest release and bot provenance must match the upstream tag.")
-    ref = api(f"{upstream}/git/ref/tags/{tag}")
+    ref = lookup(f"{upstream}/git/ref/tags/{tag}")
     obj = ref["object"]
     require(ref["ref"] == "refs/tags/" + tag and obj["type"] == "tag" and re.fullmatch(SHA, obj["sha"]),
             "Expected an annotated upstream tag.")
-    annotated = api(f"{upstream}/git/tags/{obj['sha']}")
+    annotated = lookup(f"{upstream}/git/tags/{obj['sha']}")
     commit = annotated["object"]
     require(annotated["sha"] == obj["sha"] and annotated["tag"] == tag
             and commit["type"] == "commit" and re.fullmatch(SHA, commit["sha"]),
@@ -148,9 +148,13 @@ def provenance(release, tag):
                     "Unexpected upload provenance.")
             assets.append((name, asset["id"], asset["digest"]))
     checksums = pins.upstream_checksums(tag[1:], release)
-    return checksums, fingerprint([release["id"], release["published_at"], obj["sha"], commit["sha"],
-                                   sorted(assets), env["ORCA_PATCH_BASE"], env["ORCA_PATCH_INVENTORY"],
-                                   env["ORCA_PATCH_RECIPIENT"]])
+    return checksums, [release["id"], release["published_at"], obj["sha"], commit["sha"], sorted(assets)]
+
+
+def provenance(release, tag):
+    checksums, evidence = upstream_evidence(release, tag, api)
+    return checksums, fingerprint(evidence + [env["ORCA_PATCH_BASE"], env["ORCA_PATCH_INVENTORY"],
+                                              env["ORCA_PATCH_RECIPIENT"]])
 
 
 def select(candidate=None):
@@ -198,15 +202,15 @@ def select(candidate=None):
         print(f"latest={tag[1:]}\nupdate=true\nevidence={evidence}\nchecksums={json.dumps(checksums)}")
 
 
-def verify_run(run, sha, number):
+def verify_run(run, sha, number, *, event="schedule", lookup=None):
     require(run["repository"]["full_name"] == run["head_repository"]["full_name"] == REPO
             and run["id"] == number and run["status"] == "completed" and run["conclusion"] == "success"
-            and run["event"] == "schedule" and run["head_branch"] == "main" and run["head_sha"] == sha
+            and run["event"] == event and run["head_branch"] == "main" and run["head_sha"] == sha
             and run["path"] == AUTO and run["workflow_id"] == 465203835 and run["run_attempt"] == 1
             and run["referenced_workflows"] == [{"path": f"{REPO}/.github/workflows/build.yaml@{sha}",
                                                   "ref": "refs/heads/main", "sha": sha}],
             "Unexpected preparation workflow, attempt or revision.")
-    jobs = api(f"{API}/actions/runs/{number}/attempts/1/jobs?per_page=100")
+    jobs = (lookup or api)(f"{API}/actions/runs/{number}/attempts/1/jobs?per_page=100")
     expected = {"check", "smoke (amd64)", "smoke (arm64)", "Prepare release commit", "review"}
     expected.update("Build and test the release commit / " + name for name in
                     ("lint", "build (amd64)", "build (arm64)", "sources"))

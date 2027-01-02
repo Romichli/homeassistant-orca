@@ -108,23 +108,28 @@ def pins() -> tuple[str, str]:
     return current, app
 
 
-def apply(current: str, app: str, latest: str, checksums: dict) -> None:
+def generated(current, app, latest, checksums, read):
+    """Render the five candidate files from the checkout or a parent commit."""
     new = f"{latest}-1"
-    versions = VERSIONS.read_text().replace(f"`stablyai/orca` | `{current}`", f"`stablyai/orca` | `{latest}`")
-    notes = CHANGELOG.read_text()
+    versions = read(VERSIONS).replace(f"`stablyai/orca` | `{current}`", f"`stablyai/orca` | `{latest}`")
+    notes = read(CHANGELOG)
     if not notes.startswith("# Changelog\n") or f"\n## {new}\n" in notes:
         sys.exit("Invalid changelog or duplicate release")
     entry = f"\n## {new}\n\n- Update to [Orca {latest}](https://github.com/stablyai/orca/releases/tag/v{latest}).\n"
-    CHANGELOG.write_text(notes.replace("# Changelog\n", "# Changelog\n" + entry, 1))
+    notes = notes.replace("# Changelog\n", "# Changelog\n" + entry, 1)
     server = {key: checksums[key] for key in ("version", *ARCHES)}
-    CHECKSUMS.write_text(json.dumps(server, indent=2) + "\n")
-    VERSIONS.write_text(versions)
-    manifest = CONFIG.read_text().replace(f'version: "{app}"', f'version: "{new}"', 1)
-    CONFIG.write_text(manifest)
-    docker = DOCKERFILE.read_text().replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1)
+    manifest = read(CONFIG).replace(f'version: "{app}"', f'version: "{new}"', 1)
+    docker = read(DOCKERFILE).replace(f"ARG ORCA_VERSION={current}", f"ARG ORCA_VERSION={latest}", 1)
     for arch, digest in checksums["browser"].items():
         docker = re.sub(rf"(--arg browser_{arch} )[0-9a-f]{{64}}", r"\g<1>" + digest, docker)
-    DOCKERFILE.write_text(docker)
+    return {CHANGELOG: notes, CHECKSUMS: json.dumps(server, indent=2) + "\n",
+            VERSIONS: versions, CONFIG: manifest, DOCKERFILE: docker}
+
+
+def apply(current: str, app: str, latest: str, checksums: dict) -> None:
+    for path, data in generated(current, app, latest, checksums, pathlib.Path.read_text).items():
+        path.write_text(data)
+    new = f"{latest}-1"
     if pins() != (latest, new):
         sys.exit("Failed to update all pins")
 
